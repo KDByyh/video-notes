@@ -1,0 +1,122 @@
+---
+name: video-notes
+description: 把视频链接（B 站或 yt-dlp 支持的站点）转成带高清关键截图的 Markdown 总结，并清掉下载的音视频。用于「总结这个视频」「视频要点」「这条视频讲了什么」「看看这个 BV 号」「视频笔记」「视频转文字总结」等请求；用户只丢链接、或要求把视频变成文档时也要用它。
+whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时间轴或笔记；或要求把视频内容落成 md 文件。
+---
+
+# 视频转笔记
+
+产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，本地不留音视频。
+
+## 硬性契约
+
+| 项 | 规则 |
+| --- | --- |
+| 产物目录 | `视频总结/<短名>-<BV或ID>/` |
+| 图片 | `images/NN-内容.jpg`，**10~15 张**，正文用相对路径引用 |
+| 正文 | `<标题>-视频总结.md` 或 `index.md`，按 `references/summary-template.md` 的九节骨架 |
+| 抽帧宽度 | 默认 **1920**（能认出 UI 小字）。1280 是下限，640 会糊到无法核对文字 |
+| 清理 | 收尾必须删 `*.mp4` `*.m4a`；转写稿、单帧、拼图可留（几 MB） |
+| 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张，**总读图不超过 9 次** |
+
+## 流程
+
+### 0. 判路线
+
+先 `video_material action=probe` 拿标题/时长，并看 hint 判断有无站方字幕：
+
+- **有字幕** → `video_material action=material`（或 `yt-dlp --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
+- **无字幕** → `scripts/transcribe.py`，GPU 优先，自动降级。
+- **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
+- 两者都要 → 转写与高清帧各取所需，共用同一个 WORK_DIR。
+
+### 1. 音频与转写
+
+```bash
+python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --model medium --lang zh
+```
+
+- device 自动选择：`cuda/float16` → `cuda/int8_float16` → `cpu/int8`，任一步失败自动降级，不会半途而废。
+- 产出三份：`transcript.txt`（逐句）、`transcript_col.md`（每 25 秒合并，**优先读这份**）、`transcript.srt`。
+- 转写与合并都会自动套用 `references/glossary.md` 的术语替换。
+- 音频来源：`yt-dlp -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
+
+### 2. 高清帧
+
+```bash
+bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
+```
+
+- `EVERY=auto` 时脚本按 `时长/MAXF` 自动定间隔，**一次就铺满全片**。
+- 档位见 `references/presets.md`：口播 talk / 录屏 screen / 板书 board。
+- 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，末尾删源视频。
+- **长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。
+
+### 3. 读（两遍法）
+
+1. 读 `transcript_col.md` 合并稿（行数比逐句稿少一个数量级），必要时回查 `transcript.txt` 的具体时间点。
+2. 读 `sheets/` 拼图定位结构（每张 16 格）。**拼图只用来定位，不用来抄字**。
+3. 只对要写进总结的数字、型号、报告结论，回读对应的 `frames/f_*.jpg` 单帧。
+4. 挑图技巧：把候选帧拼成一张 4×4 的"候选印相纸"，一次读图确认全部候选，避免逐张试读。
+
+### 4. 写正文
+
+按 `references/summary-template.md`：一句话结论 → 主线分节 → 时间轴 → 具体数字（标出处）→ 别误解的一点 → 存疑。
+
+### 5. 落盘 + 清理 + 自检
+
+```bash
+bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
+```
+
+逐条确认：
+
+- [ ] md 里每个 `images/...` 都存在，宽度 ≥1280
+- [ ] 音视频已删除（`ls WORK` 无 mp4/m4a）
+- [ ] 图片总数 10~15
+- [ ] 专有名词都在画面上核对过，核不到写「存疑」
+- [ ] 时间轴与截图时间点一致
+
+## 档位
+
+| 档 | 行为 | 用时 |
+| --- | --- | --- |
+| quick | 合并稿 + 章节骨架 + 5 张图 | 5~8 分钟 |
+| standard | 上面这套（14 张图、精读关键段） | 10~15 分钟 |
+| deep | 全段精读 + 逐命令核对 + 20 张图 | 25~35 分钟 |
+
+## 不要做
+
+- 不要在 640 宽的帧上抄小字——认不清就补一张 1920 帧，不要猜。
+- 不要逐张读几十张单帧：先拼图定位，读图预算是硬约束。
+- 不要把语音识别的专有名词直接写进正文；先过术语表，再用画面核对。
+- 不要留下 mp4/m4a，也不要把整段转写原文贴进 md。
+- 不要在没有画面证据时补写作者没说过的论证。
+
+## 失败分支
+
+| 现象 | 处理 |
+| --- | --- |
+| 缺 yt-dlp / ffmpeg | 跑 `video_material action=doctor`，把安装命令原样告诉用户，不要硬跑 |
+| 下载分辨率 <1280 | 加 `--cookies-from-browser edge` 或用户导出的 `cookies.txt` 重取 |
+| B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
+| 站方无字幕且音频很长 | 用 `transcribe.py` 走 GPU；无卡时 `--model small` 折中，或只转关键段 |
+| GPU 不可用 | 脚本自动降级 CPU；检查 CUDA 版 CTranslate2 与驱动版本 |
+| 模型下载卡住 | 确认 `HF_ENDPOINT` 指向镜像（脚本默认 `hf-mirror.com`） |
+| 视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
+| 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
+| 多 P / 合集 | 用完整 `?p=` 参数，确认下载的是目标分 P |
+| 直播回放 / 无法下载 | 只做 probe 说明情况，不编造内容 |
+
+## 资源
+
+| 文件 | 用途 |
+| --- | --- |
+| `scripts/fetch-hd.sh` | 高清下载 + 自动间隔抽帧 + 拼图 + 索引，自动删源视频 |
+| `scripts/transcribe.py` | GPU 自适应转写 + 术语表 + 合并稿 + SRT |
+| `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
+| `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验图片引用 |
+| `references/glossary.md` | ASR 系统性错词替换表 |
+| `references/presets.md` | talk / screen / board 三档参数 |
+| `references/summary-template.md` | 正文九节骨架与配图规则 |
+| `README.md` | 对外介绍与安装使用说明 |
