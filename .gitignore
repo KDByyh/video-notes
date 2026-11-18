@@ -1,0 +1,29 @@
+# 素材与临时产物
+frames/
+sheets/
+*.mp4
+*.m4a
+*.webm
+*.wav
+*.flv
+*.part
+
+# 转写稿（体积小但属于运行产物）
+transcript.txt
+transcript_col.md
+transcript.srt
+frames_index.txt
+sheets_index.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

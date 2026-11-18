@@ -1,0 +1,5 @@
+# 语音转写（可选；有站方字幕时用不到）
+faster-whisper>=1.0.0
+
+# 有 NVIDIA 显卡时再装下面三个，才能走 CUDA：
+#   pip install -r requirements-cuda.txt

@@ -1,0 +1,7 @@
+# Windows + NVIDIA 显卡：让 CTranslate2 走 CUDA 的运行库
+# 安装后 transcribe.py 会自动把 site-packages/nvidia/*/bin 挂进 DLL 搜索路径，
+# 不需要安装完整 CUDA Toolkit，也不需要配置 PATH。
+nvidia-cublas-cu12>=12.4
+nvidia-cudnn-cu12>=9.0
+nvidia-cuda-runtime-cu12>=12.4
+nvidia-cuda-nvrtc-cu12>=12.4

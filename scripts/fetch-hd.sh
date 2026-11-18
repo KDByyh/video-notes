@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # fetch-hd.sh —— 高清下载 + 智能抽帧 + 拼图 + 索引
 # 用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]
-#   EVERY  固定间隔秒数（MODE=interval 时生效，默认 20）
-#   WIDTH  抽帧宽度（默认 1920；1280 够看清 UI，1920 认得出小字）
-#   MODE   scene | interval（默认 interval）
-# 环境变量: MAXF 最大帧数（默认 64）KEEP_VIDEO=1 保留源视频
+#   EVERY  间隔秒数；auto（默认）= 按「时长 / MAXF」自动算，一次铺满全片
+#   WIDTH  抽帧宽度（默认 1920；1280 够看清 UI，1920 认得出小字，640 会糊）
+#   MODE   interval（默认，均匀采样）| scene（转场采样，长视频会被截断）
+# 环境变量: MAXF 最大帧数（默认 48）KEEP_VIDEO=1 保留源视频
 set -euo pipefail
 
 URL="${1:?用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]}"
@@ -36,7 +36,7 @@ fi
 
 echo "[3/5] 抽帧（mode=$MODE width=$WIDTH max=$MAXF）"
 # EVERY=auto 时按「时长 / 上限帧数」自动定间隔，保证一次就铺满全片、不会因帧数打满被截断
-if [ "$EVERY" = "auto" ] || [ -z "$EVERY" ]; then
+if [ "$MODE" != "scene" ] && { [ "$EVERY" = "auto" ] || [ -z "$EVERY" ]; }; then
   EVERY=$(awk -v d="${DUR:-0}" -v m="$MAXF" 'BEGIN{ if (m<1) m=48; if (d<1) {print 20} else {v=int(d/m); if (v<1) v=1; print v} }')
   echo "      自动间隔 ${EVERY}s（时长 ${DUR%.*}s / 上限 ${MAXF} 帧）"
 fi
@@ -63,9 +63,9 @@ fi
 
 echo "[4/5] 生成索引"
 COUNT=$(ls frames/f_*.jpg 2>/dev/null | wc -l)
-if [ "$COUNT" -ge "$MAXF" ]; then
-  echo "      ⚠ 帧数打满 MAXF=$MAXF：ffmpeg 按时间顺序截断，长视频可能只覆盖前段。" >&2
-  echo "        改用 MODE=interval EVERY≳时长/MAXF（如 110 分钟视频用 70）重抽一次。" >&2
+if [ "$MODE" = "scene" ] && [ "$COUNT" -ge "$MAXF" ]; then
+  echo "      ⚠ scene 模式帧数打满 MAXF=$MAXF：ffmpeg 按时间顺序截断，长视频只覆盖前段。" >&2
+  echo "        改用 MODE=interval EVERY=auto，会按 时长/MAXF 自动铺满整片。" >&2
 fi
 : > frames_index.txt
 printf '# frames: width=%s mode=%s count=%s\n# time = video-relative mm:ss\n' \

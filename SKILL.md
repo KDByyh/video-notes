@@ -33,13 +33,17 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 ### 1. 音频与转写
 
 ```bash
-python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --model medium --lang zh
+python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh
 ```
 
+- `--model auto`（默认）优先用 **本地缓存里最大的模型**（medium > small > base > tiny），缓存缺位才下载；要强上某档就 `--model medium`。
 - device 自动选择：`cuda/float16` → `cuda/int8_float16` → `cpu/int8`，任一步失败自动降级，不会半途而废。
+- 启动先做 cublas 预检：缺 pip 版 CUDA 运行库时**直接走 CPU**（`int8_float16` 在缺库时会静默挂死，不能靠 try/catch 兜）。
+- 实测 110 分钟音频：GPU 20.8× 实时 ≈ 5~6 分钟，纯 CPU 7.4× ≈ 15 分钟。
 - 产出三份：`transcript.txt`（逐句）、`transcript_col.md`（每 25 秒合并，**优先读这份**）、`transcript.srt`。
 - 转写与合并都会自动套用 `references/glossary.md` 的术语替换。
 - 音频来源：`yt-dlp -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
+- 只想核对某一段：`--start 720 --end 1080`。
 
 ### 2. 高清帧
 
@@ -101,7 +105,8 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 | 下载分辨率 <1280 | 加 `--cookies-from-browser edge` 或用户导出的 `cookies.txt` 重取 |
 | B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
 | 站方无字幕且音频很长 | 用 `transcribe.py` 走 GPU；无卡时 `--model small` 折中，或只转关键段 |
-| GPU 不可用 | 脚本自动降级 CPU；检查 CUDA 版 CTranslate2 与驱动版本 |
+| GPU 不可用 | 脚本自动降级 CPU；要开 GPU 执行 `pip install -r requirements-cuda.txt`（自动挂 DLL，不用装 CUDA Toolkit） |
+| 报 `cublas64_12.dll is not found` | 同上；或显卡驱动过旧，先更新驱动 |
 | 模型下载卡住 | 确认 `HF_ENDPOINT` 指向镜像（脚本默认 `hf-mirror.com`） |
 | 视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
 | 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
@@ -113,10 +118,12 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 | 文件 | 用途 |
 | --- | --- |
 | `scripts/fetch-hd.sh` | 高清下载 + 自动间隔抽帧 + 拼图 + 索引，自动删源视频 |
-| `scripts/transcribe.py` | GPU 自适应转写 + 术语表 + 合并稿 + SRT |
+| `scripts/transcribe.py` | GPU 自适应转写 + 自动挂 CUDA DLL + 术语表 + 合并稿 + SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验图片引用 |
 | `references/glossary.md` | ASR 系统性错词替换表 |
 | `references/presets.md` | talk / screen / board 三档参数 |
 | `references/summary-template.md` | 正文九节骨架与配图规则 |
+| `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 运行库 |
 | `README.md` | 对外介绍与安装使用说明 |
+| `AGENTS.md` | 维护约定：每次改动必须提交推送 |

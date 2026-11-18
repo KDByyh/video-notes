@@ -2,7 +2,7 @@
 
 把 B 站（或任何 yt-dlp 支持的站点）的视频，变成一份**能直接读的 Markdown 笔记 + 看得清的关键截图**，并在收尾时删掉下载的音视频。
 
-一个 DSH（DeepSeek Harness）skill，纯本地运行：`yt-dlp` 下载、`ffmpeg` 抽帧、`faster-whisper` 转写（有 GPU 就用 GPU），不依赖任何云服务。
+一个 [DSH](https://github.com/deepseek-ai)（DeepSeek Harness）skill，纯本地运行：`yt-dlp` 下载、`ffmpeg` 抽帧、`faster-whisper` 转写（有 GPU 自动用 GPU），不依赖任何云服务。
 
 ---
 
@@ -15,31 +15,56 @@
 | 直接让模型看整段视频 | token 爆炸，且模型容易只记住开头 |
 | 语音转写丢进模型 | 四五千行碎片稿，读稿比看视频还慢 |
 
-这个 skill 的做法：**先降采样，再两遍读**。抽帧按「时长/上限」均匀取几十张、拼成 4×4 接触印相纸先扫结构，只对要写进笔记的数字和结论回读全分辨率单帧；转写稿按 20~30 秒合并成可读段落后再交给模型。
+这个 skill 的做法：**先降采样，再两遍读**。抽帧按「时长 ÷ 上限」自动算间隔、均匀取几十张，拼成 4×4 接触印相纸先扫结构，只对要写进笔记的数字和结论回读全分辨率单帧；转写稿按 25 秒合并成可读段落后再交给模型。
 
 ## 实测效果
 
-以 110 分钟、无字幕、1080P 的 Git 教程为例：
+以 110 分钟、无字幕、1080P 的 Git 教程为例（RTX 5060 Laptop 8G + i7）：
 
-| 环节 | 传统做法 | 本 skill |
-| --- | --- | --- |
-| 素材准备 | — | 1 分钟（1080P 下载约 11 秒 + 抽帧） |
-| 语音转写 | CPU 逐句 32 分钟 | GPU 约 4~6 分钟；有站方字幕则近 0 |
-| 读稿 | 4577 行逐句 | 259 行合并稿 |
-| 读图 | 每帧一次请求 | 3 张拼图 + 5 张单帧 |
-| 总耗时 | 60~90 分钟 | **8~15 分钟** |
+| 环节 | 传统做法 | 本 skill | 说明 |
+| --- | --- | --- | --- |
+| 素材准备 | — | **1 分钟** | 1080P 下载 11 秒（约 14 MB/s）+ 抽 94 帧 |
+| 语音转写 | CPU 逐句 32 分钟 | **5~6 分钟** | GPU 20.8× 实时；纯 CPU 7.4× 实时 |
+| 读稿 | 4577 行逐句 | **259 行合并稿** | 压缩 17 倍 |
+| 读图 | 每帧一次请求 | **3 张拼图 + 5 张单帧** | 读图预算 9 次 |
+| 总耗时 | 60~90 分钟 | **8~15 分钟** | 剩下的是模型读+写的时间 |
 
-产物示例：`视频总结/Git-GitHub入门-BV1LwHv6LEYz/`，14 张 1920×1080 截图，终端命令逐字可读。
+转写速度实测（`small` 模型，300 秒音频）：
+
+| 设备 | 用时 | 倍速 | 110 分钟音频推算 |
+| --- | --- | --- | --- |
+| RTX 5060 Laptop `cuda/float16` | 14 s | 20.8× | ≈ 5.3 分钟 |
+| CPU `int8` | 40 s | 7.4× | ≈ 15 分钟 |
+| `tiny` 模型（旧流程） | — | ≈ 3× | ≈ 32 分钟 |
+
+产物示例：`视频总结/Git-GitHub入门-BV1LwHv6LEYz/`，14 张 1920×1080 截图，终端命令逐字可读（`git config --global user.name "Mark"` 这种小字都能核对）。
+
+---
+
+## 版本
+
+| tag | 内容 |
+| --- | --- |
+| `v1.0` | 初版：高清帧 + GPU 转写 + 合并稿 + 术语表。GPU 需要自己先把 CUDA 运行库配好 |
+| `v2.0` | 当前版：自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
+
+```bash
+git checkout v1.0     # 看旧版
+git checkout main     # 回到最新
+git diff v1.0 v2.0    # 两版差异
+```
 
 ---
 
 ## 安装
 
 ```bash
-# 1) 放到用户级 skill 目录（无需重启 DSH，watcher 会自动发现）
+# 放到用户级 skill 目录（无需重启 DSH，watcher 会自动发现新 skill）
 git clone https://github.com/KDByyh/video-notes.git \
   ~/.dsh/skills/video-notes        # Windows: %USERPROFILE%\.dsh\skills\video-notes
 ```
+
+> 仓库默认私有，clone/push 需要 GitHub 账号登录（或 `gh auth login`）。
 
 依赖：
 
@@ -51,10 +76,33 @@ git clone https://github.com/KDByyh/video-notes.git \
 | `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python -c "import faster_whisper"` |
 
 ```bash
-pip install faster-whisper            # 需要 GPU 时另装对应 CUDA 版 CTranslate2
+pip install -r requirements.txt        # 只装 faster-whisper
 ```
 
-> 国内网络：脚本默认把 `HF_ENDPOINT` 指向 `hf-mirror.com`，避免模型下载卡住。想用官方源就自己 export 覆盖。
+### 有 NVIDIA 显卡时再加一步
+
+不用装完整 CUDA Toolkit，也不用改 PATH，装 pip 版运行库即可：
+
+```bash
+pip install -r requirements-cuda.txt
+# = nvidia-cublas-cu12 + nvidia-cudnn-cu12 + cuda-runtime + cuda-nvrtc
+```
+
+脚本启动时会把 `site-packages/nvidia/*/bin` 自动挂进 DLL 搜索路径，并在日志里打印：
+
+```
+[asr] CUDA 运行库 6 个目录已挂载（cublas=OK）
+[asr] 完成 119 句 / 覆盖 300s / 用时 14s (20.8× 实时)  model=small dev=cuda
+```
+
+没装 CUDA 库时会打印一行提示并静默走 CPU，不会报错中断。
+
+> 少了这一步，CTranslate2 会报 `Library cublas64_12.dll is not found or cannot be loaded`；
+> 更坑的是 `int8_float16` 分支会**静默挂死**（不报错、不出结果）。脚本现在会先检测 cublas 是否存在，
+> 缺失就直接跳过 CUDA 分支，不会卡在挂死的路上。
+
+> 模型下载：脚本默认把 `HF_ENDPOINT` 指向 `hf-mirror.com`（国内直连 huggingface 常超时）。
+> `--model auto` 会**优先使用本地已缓存的模型**（medium > small > base > tiny），缓存缺位才下载。
 
 ---
 
@@ -82,18 +130,33 @@ pip install faster-whisper            # 需要 GPU 时另装对应 CUDA 版 CTra
 ```bash
 S=~/.dsh/skills/video-notes/scripts
 
-# 1) 高清帧（EVERY 给 auto 就按 时长/MAXF 自动算，一次铺满全片）
-bash $S/fetch-hd.sh "https://www.bilibili.com/video/BVxxx/" ./work auto 1920 interval
+# 1) 音频 + 转写（模型和设备都自动选；有 GPU 就用 GPU）
+yt-dlp -f bestaudio -x --audio-format m4a -o work/audio "https://www.bilibili.com/video/BVxxx/"
+python $S/transcribe.py work/audio.m4a --out work --lang zh
 
-# 2) 转写（GPU 自动降级到 CPU）
-python $S/transcribe.py ./work/audio.m4a --out ./work --model medium --lang zh
+# 2) 高清帧（EVERY=auto 按 时长/MAXF 自动算间隔，一次铺满全片）
+bash $S/fetch-hd.sh "https://www.bilibili.com/video/BVxxx/" work auto 1920 interval
 
-# 3) 已有转写稿时，只做合并 + 术语替换
-python $S/merge-transcript.py ./work/transcript.txt --out ./work/col25.md --window 25
+# 3) 只想转某一段（deep 档核对关键片段）
+python $S/transcribe.py work/audio.m4a --out work/seg --start 720 --end 1080
 
-# 4) 建产物目录、清理大文件、校验图片引用
-bash $S/assemble-notes.sh ./work ./视频总结/短名 "短名"
+# 4) 已有转写稿时，只做合并 + 术语替换
+python $S/merge-transcript.py work/transcript.txt --out work/col25.md --window 25
+
+# 5) 建产物目录、清理大文件、校验图片引用
+bash $S/assemble-notes.sh work ./视频总结/短名 "短名"
 ```
+
+常用参数：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--model auto` | 默认。优先用缓存里最大的模型 |
+| `--model medium` | 强上 medium（中文术语识别更准，耗时约为 small 的 2~3 倍） |
+| `--device cpu` | 强制 CPU，显卡被别的任务占着时用 |
+| `--window 25` | 合并稿每行覆盖的秒数；口播密可以调 30，快节奏演示调 15 |
+| `--start/--end` | 只转指定区间 |
+| `--glossary FILE` | 换一份术语表 |
 
 ---
 
@@ -112,14 +175,24 @@ bash $S/assemble-notes.sh ./work ./视频总结/短名 "短名"
 
 ## 工作流（skill 内部）
 
-```
-probe 判有无字幕
-   ├─ 有字幕 → yt-dlp 抓字幕，跳过 ASR
-   └─ 无字幕 → transcribe.py（cuda/float16 → int8_float16 → cpu/int8 自动降级）
-                  └─ 术语表替换 → 合并成每 25 秒一行
-fetch-hd.sh：下载 ≤1080P → 抽帧（宽 1920）→ 4×4 拼图 → 两份索引 → 删源视频
-读图两遍法：拼图定位（≤3 张）→ 关键段回读单帧（≤6 张）
-写稿 → assemble-notes.sh 落盘 → 五项自检
+```mermaid
+flowchart TD
+    A[probe 拿标题/时长/有无字幕] --> B{有站方字幕?}
+    B -- 有 --> C[yt-dlp 抓字幕，跳过 ASR]
+    B -- 无 --> D[transcribe.py]
+    D --> D1[cublas 预检]
+    D1 -->|OK| D2[cuda/float16]
+    D1 -->|缺失| D3[cpu/int8]
+    D2 --> E[术语表替换]
+    D3 --> E
+    E --> F[按 25 秒合并 → transcript_col.md]
+    A --> G[fetch-hd.sh]
+    G --> G1[下载 ≤1080P] --> G2[自动间隔抽帧 1920 宽] --> G3[4×4 拼图] --> G4[两份索引] --> G5[删源视频]
+    C --> H[读图两遍法]
+    F --> H
+    G4 --> H
+    H --> H1[拼图定位 ≤3 张] --> H2[关键段回读单帧 ≤6 张]
+    H2 --> I[写稿] --> J[assemble-notes.sh 落盘] --> K[五项自检]
 ```
 
 关键设计约束都写在 `SKILL.md` 里，尤其是三条硬规则：
@@ -136,12 +209,13 @@ fetch-hd.sh：下载 ≤1080P → 抽帧（宽 1920）→ 4×4 拼图 → 两份
 | --- | --- |
 | `SKILL.md` | skill 定义：契约、流程、失败分支 |
 | `scripts/fetch-hd.sh` | 高清下载 + 自动间隔抽帧 + 拼图 + 索引，自删源视频 |
-| `scripts/transcribe.py` | GPU 自适应转写，自动套术语表，产逐句稿/合并稿/SRT |
+| `scripts/transcribe.py` | GPU 自适应转写（自动挂 CUDA DLL、自动选缓存模型），产逐句稿/合并稿/SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
 | `references/glossary.md` | ASR 系统性错词替换表（Git、数学建模、AI 工具等） |
 | `references/presets.md` | talk / screen / board 三档抽帧参数 |
 | `references/summary-template.md` | 正文九节骨架与配图规则 |
+| `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 依赖 |
 
 ## 术语表
 
@@ -153,14 +227,23 @@ Gate => Git
 Cloud Code => Claude Code
 ```
 
-转写和合并脚本都会自动套用，长词优先。每做完一支视频，把新发现的系统性错词补进去——同一个 UP 主的系列视频收益最大。**画面里出现的字永远优先于替换表。**
+转写和合并脚本都会自动套用，长词优先（英文按词边界匹配，避免 `Gate` 吃掉 `GateHub`）。每做完一支视频，把新发现的系统性错词补进去——同一个 UP 主的系列视频收益最大。**画面里出现的字永远优先于替换表。**
 
 ## 已知限制
 
-- 站方无字幕且音频很长时，ASR 仍是主要耗时；有 GPU 才谈得上"几分钟出稿"。
+- 站方无字幕且音频很长时，ASR 仍是主要耗时；这版已经把 110 分钟压到 5~6 分钟（GPU）。
 - `scene` 抽帧对空镜/转场密集的视频不友好（转场会吃掉配额），默认用 `interval`。
 - 直播回放、需要登录的会员内容、地区限制视频，需要自备 `cookies.txt`（放到工作区 `cookies/` 目录即可被自动发现）。
 - 纯口播视频的"有用信息"密度低，抽帧可以再稀一些。
+- B 站 1080P 免 cookie 可下；1080P+/4K 需要大会员 cookie。
+
+## 维护
+
+**每次改动都要提交并推送**（见 `AGENTS.md`）：
+
+```bash
+git add -A && git commit -m "feat: ..." && git push
+```
 
 ## License
 

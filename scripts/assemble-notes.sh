@@ -12,9 +12,15 @@ NAME="${3:-video}"
 
 mkdir -p "$DEST/images"
 
-# 1) 把关键帧索引复制一份到产物目录，方便回溯
-[ -f "$WORK/frames_index.txt" ] && cp "$WORK/frames_index.txt" "$DEST/frames_index.txt"
-[ -f "$WORK/sheets_index.txt" ] && cp "$WORK/sheets_index.txt" "$DEST/sheets_index.txt"
+# 1) 把关键帧索引复制一份到产物目录，方便回溯（WORK 与 DEST 相同时跳过，避免同路径 cp 报错）
+copy_index() {
+  local src="$1" dst="$2"
+  [ -f "$src" ] || return 0
+  [ "$(cd "$(dirname "$src")" && pwd)/$(basename "$src")" = "$(cd "$(dirname "$dst")" && pwd)/$(basename "$dst")" ] && return 0
+  cp "$src" "$dst"
+}
+copy_index "$WORK/frames_index.txt" "$DEST/frames_index.txt"
+copy_index "$WORK/sheets_index.txt" "$DEST/sheets_index.txt"
 
 # 2) 清理素材目录里的大文件
 rm -f "$WORK"/video.mp4 "$WORK"/video.f*.mp4 "$WORK"/video.f*.m4a "$WORK"/*.m4a 2>/dev/null || true
