@@ -90,12 +90,13 @@ python scripts/verify-code.py NOTES.md --lang latex
 | --- | --- |
 | `v1.0` | 初版：高清帧 + GPU 转写 + 合并稿 + 术语表。GPU 需要自己先把 CUDA 运行库配好 |
 | `v2.0` | 自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
-| `v2.1` | 当前版：五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
+| `v2.1` | 五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
+| `v3.0` | 当前版：产物闭环——`check-notes.py` 自检器、真实抽帧时间戳 + `source.json`、`pick-images.py` 时间戳命名、`refetch.sh` 按需补图 |
 
 ```bash
 git checkout v1.0     # 看旧版
 git checkout main     # 回到最新
-git diff v2.0 v2.1    # 本次新增了什么
+git diff v2.1 v3.0    # 本批改了什么
 ```
 
 ---
@@ -208,12 +209,19 @@ bash $S/assemble-notes.sh work ./视频总结/短名 "短名"
 
 ```
 视频总结/<短名>-<BV号>/
-├── <标题>-视频总结.md      # 九节骨架：结论 → 主线 → 时间轴 → 数字 → 边界 → 存疑
-├── images/01-内容.jpg …    # 10~15 张，1920 宽，命名带序号
-└── frames_index.txt        # 帧与时间点对照，方便自己复核
+├── <标题>-视频总结.md      # 按类型模板：结论 → 主线 → 时间轴 → 数字 → 存疑
+├── images/01-00-06-48-融资结构图.jpg …   # 序号-时-分-秒-slug，10~15 张，1920 宽
+└── frames_index.txt        # 帧 → 时间（含精确秒数），复核用
 ```
 
-音视频一律删除；转写稿与单帧保留（几 MB，便于二次修改）。
+音视频一律删除，但 **`source.json` 必须留**——它记着来源 URL 和原始分辨率，是缺图时 `refetch.sh` 能补回来的唯一依据。
+
+成品用自检器判定是否合格，不再靠人眼勾选：
+
+```bash
+python scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" --work "<素材目录>"
+# PASS / FAIL + 量化数字；退出码 1 表示有硬伤
+```
 
 ---
 
@@ -252,8 +260,12 @@ flowchart TD
 | 路径 | 作用 |
 | --- | --- |
 | `SKILL.md` | skill 定义：契约、流程、失败分支 |
-| `scripts/fetch-hd.sh` | 高清下载 + 抽帧（`interval`/`scene`/`stable`）+ 拼图 + 索引，自删源视频 |
+| `CHANGELOG.md` | 每个版本改了什么、怎么验收 |
+| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，自删源视频 |
 | `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
+| `scripts/pick-images.py` | 按帧号选图并生成带时间戳的文件名 |
+| `scripts/check-notes.py` | 成品自检器：图片/图注/时间轴/清理/出处，PASS/FAIL + 量化数字 |
+| `scripts/refetch.sh` | 按图片名里的时间戳从原视频补回缺失或低清的图 |
 | `scripts/crop-zoom.sh` | 裁公式/代码区域并放大；`--info` 给四块坐标，`--quadrants` 切四块 |
 | `scripts/verify-code.py` | 校验 Markdown 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/transcribe.py` | GPU 自适应转写（自动挂 CUDA DLL、自动选缓存模型），产逐句稿/合并稿/SRT |
@@ -261,7 +273,7 @@ flowchart TD
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
 | `references/glossary.md` | ASR 系统性错词替换表（Git、数学建模、AI 工具等） |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
-| `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检清单 |
+| `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检命令 |
 | `references/summary-template-*.md` | 五类正文骨架（tutorial / explainer / opinion / interview / mathcode） |
 | `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 依赖 |
 

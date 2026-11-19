@@ -36,13 +36,53 @@ if [ "${VW:-0}" -lt 1280 ]; then
   echo "      ⚠ 源宽度 < 1280，登录态或大会员限制；先用 --cookies-from-browser 再试" >&2
 fi
 
+# 来源留档：没有它就无法在删掉视频后补图（见 refetch.sh）
+# PYTHONIOENCODING 必须设，否则 Windows 上 yt-dlp 会把中文标题按 GBK 吐出来变乱码
+TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --skip-download --no-warnings \
+  --print "%(title)s" "$URL" 2>/dev/null || true)
+python - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
+import datetime, json, subprocess, sys
+out, url, src, title, mode, width = sys.argv[1:7]
+
+def probe(args):
+    return subprocess.run(["ffprobe", "-v", "error", *args],
+                          capture_output=True, text=True).stdout.strip()
+
+info = {
+    "url": url,
+    "title": title,
+    "bvid": (url.split("/video/")[1].split("/")[0].split("?")[0]
+             if "/video/" in url else ""),
+    "width": probe(["-select_streams", "v:0", "-show_entries", "stream=width",
+                    "-of", "csv=p=0", src]),
+    "height": probe(["-select_streams", "v:0", "-show_entries", "stream=height",
+                     "-of", "csv=p=0", src]),
+    "duration": probe(["-show_entries", "format=duration",
+                       "-of", "default=nw=1:nk=1", src]),
+    "frame_width": width,
+    "mode": mode,
+    "fetched_at": datetime.datetime.now().isoformat(timespec="seconds"),
+}
+with open(f"{out}/source.json", "w", encoding="utf-8") as f:
+    json.dump(info, f, ensure_ascii=False, indent=2)
+print(f"      source.json: {info['bvid'] or 'n/a'} · {info['width']}x{info['height']}")
+PY
+
 echo "[3/5] 抽帧（mode=$MODE width=$WIDTH max=$MAXF）"
 # EVERY=auto 时按「时长 / 上限帧数」自动定间隔，保证一次就铺满全片、不会因帧数打满被截断
 if [ "$MODE" != "scene" ] && { [ "$EVERY" = "auto" ] || [ -z "$EVERY" ]; }; then
   EVERY=$(awk -v d="${DUR:-0}" -v m="$MAXF" 'BEGIN{ if (m<1) m=48; if (d<1) {print 20} else {v=int(d/m); if (v<1) v=1; print v} }')
   echo "      自动间隔 ${EVERY}s（时长 ${DUR%.*}s / 上限 ${MAXF} 帧）"
 fi
-rm -f frames/f_*.jpg
+# 旧帧默认清掉；KEEP_FRAMES=1 时归档到 frames.bak/ 再重抽，避免误伤已有素材
+if [ "${KEEP_FRAMES:-0}" = "1" ] && compgen -G "frames/f_*.jpg" >/dev/null; then
+  stamp=$(date +%H%M%S)
+  mkdir -p "frames.bak"
+  mv frames "frames.bak/frames-$stamp" && mkdir -p frames
+  echo "      旧帧已归档：frames.bak/frames-$stamp"
+else
+  rm -f frames/f_*.jpg
+fi
 if [ "$MODE" = "scene" ]; then
   # 纯 scene 检测对录屏太稀疏（静止画面无变化点，报告页可能整个漏掉）。
   # 用「场景变化 或 每 GAP 秒保底一帧」的合并表达式。
@@ -71,10 +111,11 @@ elif [ "$MODE" = "stable" ]; then
       -vf "fps=1/${EVERY:-20},scale=${WIDTH}:-2" -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg
     : > frame_times.txt; }
 else
-  ffmpeg -hide_banner -loglevel error -y -i "$SRC" \
-    -vf "fps=1/${EVERY},scale=${WIDTH}:-2" \
-    -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg
-  : > frame_times.txt
+  # showinfo 让每帧的真实 pts_time 落到 frame_times.txt，索引不再靠 (i-1)*EVERY 反推
+  ffmpeg -hide_banner -loglevel info -y -i "$SRC" \
+    -vf "fps=1/${EVERY},scale=${WIDTH}:-2,showinfo" \
+    -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
+  grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
 fi
 
 echo "[4/5] 生成索引"
@@ -84,20 +125,22 @@ if [ "$MODE" = "scene" ] && [ "$COUNT" -ge "$MAXF" ]; then
   echo "        改用 MODE=interval EVERY=auto，会按 时长/MAXF 自动铺满整片。" >&2
 fi
 : > frames_index.txt
-printf '# frames: width=%s mode=%s count=%s\n# time = video-relative mm:ss\n' \
+printf '# frames: width=%s mode=%s count=%s\n# time = video-relative mm:ss (+ exact seconds)\n' \
   "$WIDTH" "$MODE" "$(ls frames/f_*.jpg 2>/dev/null | wc -l)" >> frames_index.txt
+NFRAME=$(ls frames/f_*.jpg 2>/dev/null | wc -l)
+NTIME=$(wc -l < frame_times.txt 2>/dev/null | tr -d ' ')
+if [ "${NFRAME:-0}" != "${NTIME:-0}" ]; then
+  echo "      ⚠ 帧数 ${NFRAME} 与真实时间戳 ${NTIME} 不一致，索引可能错位（检查 showinfo.log）" >&2
+fi
 i=0
 for f in frames/f_*.jpg; do
   [ -e "$f" ] || continue
   i=$((i + 1))
-  if [ "$MODE" = "scene" ] || [ "$MODE" = "stable" ]; then
-    t=$(sed -n "${i}p" frame_times.txt)
-  else
-    t=$(( (i - 1) * EVERY ))
-  fi
+  t=$(sed -n "${i}p" frame_times.txt)
   t=${t:-0}
   mm=$(( ${t%.*} / 60 )); ss=$(( ${t%.*} % 60 ))
-  printf '%s\t%02d:%02d\n' "$(basename "$f")" "$mm" "$ss" >> frames_index.txt
+  printf '%s\t%02d:%02d\t%s\n' "$(basename "$f")" "$mm" "$ss" "$(printf '%.1f' "$t")" \
+    >> frames_index.txt
 done
 
 echo "[5/5] 拼图 4×4（每格 480 宽）"

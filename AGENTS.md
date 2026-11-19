@@ -17,20 +17,31 @@
 ## 本地回归测试
 
 ```bash
-# 90 秒样本，验证 GPU/CPU 两条路径都能出稿
+# 1) 语法
+bash -n scripts/*.sh && python -m py_compile scripts/*.py
+
+# 2) 自检器：造一份坏笔记，确认能抓到（v3.1 起有 selftest.sh，现在先手工）
+printf '# 测试\n## 一\n![图1](images/01-00-00-00-a.jpg)\n' > /tmp/n.md
+python scripts/check-notes.py /tmp/n.md ; test $? -eq 1 || echo "FAIL 缺图没被抓到"
+
+# 3) 90 秒样本，验证 GPU/CPU 两条路径都能出稿
 ffmpeg -hide_banner -loglevel error -y -i sample.m4a -t 90 t90.m4a
 python scripts/transcribe.py t90.m4a --out t90 --lang zh
 head -3 t90/transcript_col.md
 
-# 抽帧脚本
-bash scripts/fetch-hd.sh "https://www.bilibili.com/video/BV1z7YJ6MERc/" ./t15 auto 1920 interval
+# 4) 抽帧 + 真实时间戳
+MAXF=20 bash scripts/fetch-hd.sh "https://www.bilibili.com/video/BV1z7YJ6MERc/" ./t15 auto 1920 interval
+wc -l < t15/frame_times.txt          # 必须等于帧数，不能是 0
+test -f t15/source.json && echo "source.json OK"
 ```
 
-判据：日志里出现 `[asr] 完成 N 句 … (X× 实时)  model=… dev=…`，`transcript_col.md` 行数远小于 `transcript.txt`，`frames/` 里帧宽 1920。
+判据：日志出现 `[asr] 完成 N 句 … (X× 实时)  model=… dev=…`；`transcript_col.md` 行数远小于 `transcript.txt`；帧宽 1920；`frame_times.txt` 行数 = 帧数；`source.json` 里的 title 不是乱码。
 
 ## 提交信息风格
 
 `feat: 自动间隔抽帧` / `fix: cublas 缺失时跳过 CUDA` / `docs: 补 GPU 安装步骤` / `chore: 更新术语表`
+
+**每次提交同步更新 `CHANGELOG.md`**（写清改了什么、怎么验收），否则下次接手的人只能读 diff。
 
 ## 别做的事
 

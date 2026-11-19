@@ -13,11 +13,13 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 项 | 规则 |
 | --- | --- |
 | 产物目录 | `视频总结/<短名>-<BV或ID>/` |
-| 图片 | `images/NN-内容.jpg`，**10~15 张**，正文用相对路径引用 |
-| 正文 | `<标题>-视频总结.md` 或 `index.md`，按 `references/summary-template.md` 的九节骨架 |
+| 图片 | `images/NN-HH-MM-SS-内容.jpg`（序号-时-分-秒-slug），**10~15 张**，用 `pick-images.py` 生成，正文用相对路径引用 |
+| 正文 | `<标题>-视频总结.md` 或 `index.md`，按对应类型模板写 |
+| 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，四段齐才算合规 |
 | 抽帧宽度 | 默认 **1920**（能认出 UI 小字）。1280 是下限，640 会糊到无法核对文字 |
-| 清理 | 收尾必须删 `*.mp4` `*.m4a`；转写稿、单帧、拼图可留（几 MB） |
-| 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张，**总读图不超过 9 次** |
+| 清理 | 收尾必须删 `*.mp4` `*.m4a`；但 `source.json` 必须留（补图靠它） |
+| 自检 | 收尾跑 `check-notes.py`，**PASS 才算写完** |
+| 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张 + 裁切 ≤4 张，**总读图不超过 9 次** |
 
 ## 流程
 
@@ -101,20 +103,33 @@ python <skill>/scripts/verify-code.py NOTES.md --lang latex
 
 FAIL 的块要么修，要么在正文里标红说明未验证——不要沉默通过。
 
-### 5. 落盘 + 清理 + 自检
+### 5. 选图 → 落盘 → 自检
+
+**先按时间点选图**（文件名自带时间戳，缺图才能补）：
+
+```bash
+python <skill>/scripts/pick-images.py WORK DEST \
+  f_00009=融资结构图 f_00016=能力竞速
+# 输出 images/01-00-06-48-融资结构图.jpg …
+```
+
+**再落盘清理**：
 
 ```bash
 bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 ```
 
-逐条确认：
+**最后跑自检，PASS 才算写完**：
 
-- [ ] md 里每个 `images/...` 都存在，宽度 ≥1280
-- [ ] 音视频已删除（`ls WORK` 无 mp4/m4a）
-- [ ] 图片总数 10~15
-- [ ] 专有名词都在画面上核对过，核不到写「存疑」
-- [ ] 时间轴与截图时间点一致
-- [ ] 数学/代码类：`verify-code.py` 跑过，失败块已修或标红
+```bash
+python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WORK"
+# 图片缺失/宽度不足/数量越界/图注格式/时间轴错位/残留音视频 → FAIL，退出码 1
+```
+
+- 有 FAIL 就修，别解释。
+- WARN 逐条判断：旧命名（老产物）、图注时间不在索引（多半是四舍五入，回查 `frames_index.txt` 的第三列秒数）都属于要处理的信号。
+- 缺图/糊图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK DEST "DEST/<标题>-视频总结.md"` 按文件名里的时间戳从原视频（≤720P）补回来。
+- 数学/代码类额外跑 `verify-code.py`，失败块已修或标红。
 
 ## 档位
 
@@ -159,11 +174,15 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 
 | 文件 | 用途 |
 | --- | --- |
-| `scripts/fetch-hd.sh` | 高清下载 + 抽帧（`interval`/`scene`/`stable`）+ 拼图 + 索引，自动删源视频 |
+| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，自动删源视频 |
+| `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
+| `scripts/pick-images.py` | 按帧号选图并生成 `NN-HH-MM-SS-slug.jpg` |
+| `scripts/check-notes.py` | 成品自检：图片/图注/时间轴/清理/出处，输出 PASS/FAIL 与量化数字 |
+| `scripts/refetch.sh` | 按图片名里的时间戳从原视频补回缺失或低清的图 |
 | `scripts/crop-zoom.sh` | 裁公式/代码区域并放大；`--info` 给四块坐标，`--quadrants` 切四块 |
+| `scripts/verify-code.py` | 校验 md 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/transcribe.py` | GPU 自适应转写 + 自动挂 CUDA DLL + 术语表 + 合并稿 + SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
-| `scripts/verify-code.py` | 校验 md 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验图片引用 |
 | `references/glossary.md` | ASR 系统性错词替换表 |
 | `references/presets.md` | talk / screen / board 三档参数 |
