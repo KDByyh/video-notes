@@ -15,37 +15,18 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 DEFAULT_GLOSSARY = Path(__file__).resolve().parent.parent / "references" / "glossary.md"
 
+# 与 transcribe.py 共用同一份术语表实现（按节筛选、长词优先）
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from glossary import apply_glossary, load_glossary  # noqa: E402
+
 LINE_TXT = re.compile(r"^\[(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\]\s*(.*)$")
 LINE_SRT = re.compile(
     r"^(\d+):(\d+):(\d+)[,.]\d+\s*-->\s*(\d+):(\d+):(\d+)[,.]\d+$")
-
-
-def load_glossary(path: Path | None) -> list[tuple[str, str]]:
-    if not path or not path.exists():
-        return []
-    pairs = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        m = re.match(r"^(.*?)\s*=>\s*(.*)$", line)
-        if m and m.group(1).strip() and m.group(2).strip():
-            pairs.append((m.group(1).strip(), m.group(2).strip()))
-    pairs.sort(key=lambda p: len(p[0]), reverse=True)
-    return pairs
-
-
-def apply_glossary(text: str, pairs) -> str:
-    for wrong, right in pairs:
-        if re.fullmatch(r"[A-Za-z0-9 ._+-]+", wrong):
-            text = re.sub(rf"(?<![A-Za-z0-9]){re.escape(wrong)}(?![A-Za-z0-9])", right, text, flags=re.I)
-        else:
-            text = text.replace(wrong, right)
-    return text
 
 
 def parse_txt(path: Path):
@@ -114,18 +95,23 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--window", type=int, default=25)
     ap.add_argument("--glossary", type=Path, default=DEFAULT_GLOSSARY)
+    ap.add_argument("--domain", default=None,
+                    help="只套用匹配这个关键字的节（如 数学 / Git / AI），「通用」节总是套用")
     ap.add_argument("--title", default="合并稿")
     a = ap.parse_args()
 
     rows = parse_srt(a.source) if a.source.suffix.lower() == ".srt" else parse_txt(a.source)
-    pairs = load_glossary(a.glossary)
+    pairs = load_glossary(a.glossary, a.domain)
+    if not rows:
+        print(f"[merge] 没解析出任何句子，检查输入格式：{a.source}", file=sys.stderr)
+        return 4
     text = build(rows, a.window, pairs, a.title)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(text, encoding="utf-8")
 
     lines = text.count("\n")
     print(f"输入 {len(rows)} 句 → 输出 {max(lines - 4, 0)} 行（窗口 {a.window}s），"
-          f"术语 {len(pairs)} 条 → {a.out}")
+          f"术语 {len(pairs)} 条（domain={a.domain or '全部'}）→ {a.out}")
     return 0
 
 

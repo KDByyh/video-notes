@@ -91,12 +91,13 @@ python scripts/verify-code.py NOTES.md --lang latex
 | `v1.0` | 初版：高清帧 + GPU 转写 + 合并稿 + 术语表。GPU 需要自己先把 CUDA 运行库配好 |
 | `v2.0` | 自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
 | `v2.1` | 五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
-| `v3.0` | 当前版：产物闭环——`check-notes.py` 自检器、真实抽帧时间戳 + `source.json`、`pick-images.py` 时间戳命名、`refetch.sh` 按需补图 |
+| `v3.0` | 产物闭环——`check-notes.py` 自检器、真实抽帧时间戳 + `source.json`、`pick-images.py` 时间戳命名、`refetch.sh` 按需补图 |
+| `v3.1` | 当前版：准确率与边界——`--initial-prompt` 术语前导、术语表分领域包（`--domain`）、退出码语义化（低分辨率 `exit 3` 停下问人，不再静默降质） |
 
 ```bash
 git checkout v1.0     # 看旧版
 git checkout main     # 回到最新
-git diff v2.1 v3.0    # 本批改了什么
+git diff v3.0 v3.1    # 本批改了什么
 ```
 
 ---
@@ -201,7 +202,11 @@ bash $S/assemble-notes.sh work ./视频总结/短名 "短名"
 | `--device cpu` | 强制 CPU，显卡被别的任务占着时用 |
 | `--window 25` | 合并稿每行覆盖的秒数；口播密可以调 30，快节奏演示调 15 |
 | `--start/--end` | 只转指定区间 |
+| `--initial-prompt "……"` | 术语前导，源头减少谐音错字；一行、只放专名、≤60 字 |
+| `--domain 数学` | 只套用术语表里匹配的节（「通用」始终套用），避免跨学科误替换 |
 | `--glossary FILE` | 换一份术语表 |
+
+退出码：`0` 正常 / `2` 依赖缺失 / `3` 需用户决策（低分辨率等，**脚本会停下而不是偷偷降质**）/ `4` 素材不足。
 
 ---
 
@@ -270,8 +275,9 @@ flowchart TD
 | `scripts/verify-code.py` | 校验 Markdown 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/transcribe.py` | GPU 自适应转写（自动挂 CUDA DLL、自动选缓存模型），产逐句稿/合并稿/SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
+| `scripts/glossary.py` | 术语表读取/替换的共用实现（分节筛选、长词优先） |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
-| `references/glossary.md` | ASR 系统性错词替换表（Git、数学建模、AI 工具等） |
+| `references/glossary.md` | ASR 系统性错词替换表，按「通用 / 数学建模 / Git / 视频」分节 |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
 | `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检命令 |
 | `references/summary-template-*.md` | 五类正文骨架（tutorial / explainer / opinion / interview / mathcode） |
@@ -279,15 +285,25 @@ flowchart TD
 
 ## 术语表
 
-`references/glossary.md` 用 `错 => 对` 一行一条：
+`references/glossary.md` 用 `错 => 对` 一行一条，按 `## 二级标题` 分节：
 
 ```
+## 通用（所有领域都套，含产品名）
 Gate Hub => GitHub
-Gate => Git
 Cloud Code => Claude Code
+
+## Git 与命令行
+Gate => Git
 ```
 
-转写和合并脚本都会自动套用，长词优先（英文按词边界匹配，避免 `Gate` 吃掉 `GateHub`）。每做完一支视频，把新发现的系统性错词补进去——同一个 UP 主的系列视频收益最大。**画面里出现的字永远优先于替换表。**
+两种用法：
+
+- **全量套用**（默认）：所有节都生效，适合懒人。
+- **按领域套用**：`--domain 数学` 只取「通用」节 + 标题含「数学」的节。数学课不会被 Git 的词表误伤，换学科也不用重写整表。
+
+再加 `--initial-prompt "考研线性代数：伴随矩阵 特征值 秩"`，把术语提前到 ASR 之前——这是全案里唯一零时间成本的准确率提升。
+
+转写和合并脚本都会自动套用，长词优先（英文按词边界匹配，避免 `Gate` 吃掉 `Gate Hub`）。每做完一支视频，把新发现的系统性错词补进去——同一个 UP 主的系列视频收益最大。**画面里出现的字永远优先于替换表。**
 
 ## 已知限制
 

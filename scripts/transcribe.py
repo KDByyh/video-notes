@@ -32,33 +32,9 @@ from pathlib import Path
 
 DEFAULT_GLOSSARY = Path(__file__).resolve().parent.parent / "references" / "glossary.md"
 
-
-def load_glossary(path: Path | None) -> list[tuple[str, str]]:
-    """解析 `错 => 对` 形式的术语表，跳过注释与空行，长词优先。"""
-    if not path or not path.exists():
-        return []
-    pairs: list[tuple[str, str]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        m = re.match(r"^(.*?)\s*=>\s*(.*)$", line)
-        if m:
-            wrong, right = m.group(1).strip(), m.group(2).strip()
-            if wrong and right:
-                pairs.append((wrong, right))
-    pairs.sort(key=lambda p: len(p[0]), reverse=True)
-    return pairs
-
-
-def apply_glossary(text: str, pairs: list[tuple[str, str]]) -> str:
-    for wrong, right in pairs:
-        # 英文词按词边界替换，中文直接替换
-        if re.fullmatch(r"[A-Za-z0-9 ._+-]+", wrong):
-            text = re.sub(rf"(?<![A-Za-z0-9]){re.escape(wrong)}(?![A-Za-z0-9])", right, text, flags=re.I)
-        else:
-            text = text.replace(wrong, right)
-    return text
+# 术语表读写抽到 glossary.py，merge-transcript.py 共用同一份实现
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from glossary import apply_glossary, load_glossary  # noqa: E402
 
 
 # --- CUDA DLL 引导 -------------------------------------------------------
@@ -196,7 +172,8 @@ def pick_attempts(models: list[str], device: str,
 
 def run(audio: Path, out: Path, model: str, lang: str, device: str,
         glossary: list[tuple[str, str]], window: int, beam: int,
-        start: float = 0.0, end: float = 0.0, cuda_ok: bool = True) -> int:
+        start: float = 0.0, end: float = 0.0, cuda_ok: bool = True,
+        initial_prompt: str = "") -> int:
     from faster_whisper import WhisperModel  # 延迟导入，--help 不需要它
 
     out.mkdir(parents=True, exist_ok=True)
@@ -212,6 +189,9 @@ def run(audio: Path, out: Path, model: str, lang: str, device: str,
                 vad_parameters={"min_silence_duration_ms": 400},
                 condition_on_previous_text=False,
             )
+            if initial_prompt.strip():
+                # 空串会被 faster-whisper 当成有效提示，必须判空后再传
+                kwargs["initial_prompt"] = initial_prompt.strip()
             if end > start:
                 kwargs["clip_timestamps"] = [float(start), float(end)]
             segs, info = m.transcribe(str(audio), **kwargs)
@@ -291,11 +271,24 @@ def main() -> int:
     p.add_argument("--beam", type=int, default=5)
     p.add_argument("--start", type=float, default=0.0, help="只转该秒之后的片段")
     p.add_argument("--end", type=float, default=0.0, help="只转到该秒（0 表示到结尾）")
+    p.add_argument("--initial-prompt", default="",
+                   help="学科术语前导，显著减少谐音错字；约定一行、只放专名、≤60 字")
+    p.add_argument("--domain", default=None,
+                   help="只套用术语表里匹配这个关键字的节（如 数学 / Git / AI），"
+                        "「通用」节总是套用；省略则全量套用")
     a = p.parse_args()
+
+    if not a.audio.is_file():
+        print(f"[asr] 音频不存在：{a.audio}", file=sys.stderr)
+        return 2
 
     if not os.environ.get("HF_ENDPOINT"):
         os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+    prompt = a.initial_prompt.strip()
+    if len(prompt) > 60:
+        print(f"[asr] ⚠ initial_prompt {len(prompt)} 字，超过 60 字会开始带偏断句", file=sys.stderr)
 
     dlls = setup_cuda_dlls()
     cuda_ok = cublas_present(dlls)
@@ -307,8 +300,17 @@ def main() -> int:
               "需要 GPU 可执行：pip install nvidia-cublas-cu12 nvidia-cudnn-cu12",
               file=sys.stderr)
 
-    return run(a.audio, a.out, a.model, a.lang, a.device,
-               load_glossary(a.glossary), a.window, a.beam, a.start, a.end, cuda_ok)
+    glossary = load_glossary(a.glossary, a.domain)
+    print(f"[asr] 术语 {len(glossary)} 条（domain={a.domain or '全部'}）"
+          + (f"，前导提示 {len(prompt)} 字" if prompt else ""), file=sys.stderr)
+
+    code = run(a.audio, a.out, a.model, a.lang, a.device,
+               glossary, a.window, a.beam, a.start, a.end, cuda_ok, prompt)
+    if code != 0:
+        # 退出码 4：所有模型/设备组合都失败，属于「素材或环境不足」，需要人决策
+        print("[asr] 转写失败：检查音频是否含人声、模型是否可用", file=sys.stderr)
+        return 4
+    return 0
 
 
 if __name__ == "__main__":

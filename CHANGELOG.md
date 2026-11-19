@@ -4,6 +4,43 @@
 
 ---
 
+## v3.1 — 批次二：准确率与边界（2026-11-19）
+
+对应方案 O4 / O5 / O8。目标是**把干预提前到 ASR 之前**，并且**不再静默降质**。
+
+### O4 `transcribe.py --initial-prompt`
+
+- 新增 `--initial-prompt`，透传给 faster-whisper 的 `initial_prompt`
+- 空串会被 faster-whisper 当成有效提示，故判空后才传；>60 字给 WARN（超长会带偏断句）
+- 约定：一行、只放专名、≤60 字
+
+### O8 术语表分领域包
+
+- `references/glossary.md` 重组为 `## 通用（所有领域都套，含产品名）` / `## 数学建模` / `## Git 与命令行` / `## 视频与剪辑`
+- 新增共用模块 `scripts/glossary.py`（`load_glossary(path, domain)` + `apply_glossary`），`transcribe.py` 与 `merge-transcript.py` 都改成 import 它，消除两处重复实现
+- 规则：`--domain 数学` 取「通用」节 + 标题含「数学」的节；省略则全量套用（向后兼容）
+- 实测：全量 61 条 / 数学域 27 / Git 域 42 / 视频域 16（含通用）；`--domain 数学` 不再误替换 `Gate => Git`
+
+### O5 退出码语义化
+
+- `fetch-hd.sh`：启动检查 `yt-dlp/ffmpeg/ffprobe/python` → 缺则 `exit 2`；源宽 <1280 → **删掉半成品并 `exit 3`**（除非 `ALLOW_LOWRES=1`）；读不到视频流或时长 <3s → `exit 4`
+- `transcribe.py`：音频不存在 → `exit 2`；所有模型/设备组合失败 → `exit 4`
+- `merge-transcript.py`：解析不出句子 → `exit 4`
+- `SKILL.md` 失败分支表加「退出码」列，并写明**只有 3 允许停下来问用户**，其余自行降级并记 WARN
+
+### 涉及文件
+
+新增：`scripts/glossary.py`
+修改：`scripts/transcribe.py`、`scripts/merge-transcript.py`、`scripts/fetch-hd.sh`、`references/glossary.md`、`SKILL.md`、`README.md`、`CHANGELOG.md`
+
+### 验收
+
+- `transcribe.py /nope.m4a` → 退出码 2；`merge-transcript.py 空文件` → 退出码 4
+- 术语分节：`Gate Hub` 在 Git 域正确变成 `GitHub`（曾经因为分节把它挪走而退化成 `Git Hub`，已修）
+- `--help` 里 `--initial-prompt` / `--domain` 均在
+
+---
+
 ## v3.0 — 批次一：产物闭环（2026-11-19）
 
 对应方案 O1 / O2 / O3。目标是**让产物自己证明自己**，且缺图能补。

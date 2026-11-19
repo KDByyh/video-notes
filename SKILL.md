@@ -58,6 +58,15 @@ python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh
 - 转写与合并都会自动套用 `references/glossary.md` 的术语替换。
 - 音频来源：`yt-dlp -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
 - 只想核对某一段：`--start 720 --end 1080`。
+- **术语密集的视频先给前导提示**（零时间成本，源头减少谐音错字）：
+
+  ```bash
+  python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh \
+    --domain 数学 --initial-prompt "考研线性代数：伴随矩阵 特征值 秩"
+  ```
+
+  约定：`--initial-prompt` 一行、只放专名、**≤60 字**（超了会带偏断句）。
+- `--domain 数学` 只套用「通用」节 + 标题含「数学」的节；省略则全量套用（老行为）。
 
 ### 2. 高清帧
 
@@ -152,18 +161,24 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WO
 
 ## 失败分支
 
-| 现象 | 处理 |
-| --- | --- |
-| 缺 yt-dlp / ffmpeg | 跑 `video_material action=doctor`，把安装命令原样告诉用户，不要硬跑 |
-| 下载分辨率 <1280 | 加 `--cookies-from-browser edge` 或用户导出的 `cookies.txt` 重取 |
-| B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
-| 站方无字幕且音频很长 | 用 `transcribe.py` 走 GPU；无卡时 `--model small` 折中，或只转关键段 |
-| GPU 不可用 | 脚本自动降级 CPU；要开 GPU 执行 `pip install -r requirements-cuda.txt`（自动挂 DLL，不用装 CUDA Toolkit） |
-| 报 `cublas64_12.dll is not found` | 同上；或显卡驱动过旧，先更新驱动 |
-| 模型下载卡住 | 确认 `HF_ENDPOINT` 指向镜像（脚本默认 `hf-mirror.com`） |
-| 视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
-| 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
-| 多 P / 合集 | 用完整 `?p=` 参数，确认下载的是目标分 P |
+**退出码约定**：`0` 正常 / `2` 依赖缺失（装依赖后重跑）/ `3` **需用户决策，停下来把话术原样转给用户，禁止自行降质** / `4` 素材不足（说明后问要不要硬做）。
+**只有 3 允许停下来问用户**，其余情况自行降级并把 WARN 记进正文。
+
+| 退出码 | 现象 | 处理 |
+| --- | --- | --- |
+| 2 | 缺 yt-dlp / ffmpeg / python | 把安装命令原样告诉用户，不要硬跑 |
+| 2 | 音频文件不存在 | 先确认 `WORK/audio.m4a` 真的下下来了 |
+| 3 | 下载分辨率 <1280 | 停下来：① 加 `--cookies-from-browser edge` 重取 ② 或用户同意后 `ALLOW_LOWRES=1` |
+| 4 | 读不到视频流 / 时长 <3s | 素材异常，先确认下载的是正片 |
+| 4 | 转写所有模型与设备组合都失败 | 检查音频有无人声、模型是否可用 |
+| 0 | B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
+| 0 | 站方无字幕且音频很长 | 用 `transcribe.py` 走 GPU；无卡时 `--model small` 折中，或只转关键段 |
+| 0 | GPU 不可用 | 脚本自动降级 CPU；要开 GPU 执行 `pip install -r requirements-cuda.txt`（自动挂 DLL，不用装 CUDA Toolkit） |
+| 0 | 报 `cublas64_12.dll is not found` | 同上；或显卡驱动过旧，先更新驱动 |
+| 0 | 模型下载卡住 | 确认 `HF_ENDPOINT` 指向镜像（脚本默认 `hf-mirror.com`） |
+| 0 | 视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
+| 0 | 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
+| 0 | 多 P / 合集 | 用完整 `?p=` 参数，确认下载的是目标分 P |
 | 直播回放 / 无法下载 | 只做 probe 说明情况，不编造内容 |
 | `stable` 模式候选点过少 | 板书是渐变、`mpdecimate` 认为是同一帧；调低 `MPHI=512 MPLO=200`，或缩 `SETTLE` |
 | `stable` 模式候选点过多 | 提高 `SETTLE`，或把 `MAXF` 提到候选数的一半；帧多靠拼图定位 |

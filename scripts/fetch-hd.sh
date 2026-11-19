@@ -9,6 +9,12 @@
 #           STABLE_DIFF 判"已定格"的像素差阈值（默认 2.0，调大更宽松）
 set -euo pipefail
 
+# 退出码：0 正常 / 2 依赖缺失 / 3 需用户决策（低分辨率等，禁自降级）/ 4 素材不足
+die() { echo "[fetch] $2" >&2; exit "$1"; }
+for bin in yt-dlp ffmpeg ffprobe python; do
+  command -v "$bin" >/dev/null 2>&1 || die 2 "缺少 $bin，先装上再来（见 README 依赖表）"
+done
+
 URL="${1:?用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]}"
 OUT="${2:?缺少 OUT_DIR}"
 EVERY="${3:-auto}"
@@ -32,8 +38,17 @@ read -r VW VH < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=p=0 "$SRC" | tr ',' ' ')
 DUR=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$SRC")
 echo "      源 ${VW}x${VH}，时长 ${DUR%.*}s"
+[ -n "${VW:-}" ] || die 4 "读不到视频流（可能只有音频或文件损坏）"
+awk -v d="${DUR:-0}" 'BEGIN{exit !(d>3)}' || die 4 "视频时长 ${DUR:-0}s 异常，先确认下到的是正片"
 if [ "${VW:-0}" -lt 1280 ]; then
-  echo "      ⚠ 源宽度 < 1280，登录态或大会员限制；先用 --cookies-from-browser 再试" >&2
+  if [ "${ALLOW_LOWRES:-0}" = "1" ]; then
+    echo "      ⚠ 源宽度 ${VW} < 1280，已按 ALLOW_LOWRES=1 继续（小字可能认不出）" >&2
+  else
+    echo "[fetch] 源仅 ${VW}x${VH}，低于 1280，抽出来小字必糊。" >&2
+    echo "[fetch] 处理：① 加 --cookies-from-browser edge 重取 ② 或 ALLOW_LOWRES=1 接受降质。" >&2
+    rm -f "$SRC"
+    exit 3
+  fi
 fi
 
 # 来源留档：没有它就无法在删掉视频后补图（见 refetch.sh）
