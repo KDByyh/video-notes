@@ -3,8 +3,10 @@
 # 用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]
 #   EVERY  间隔秒数；auto（默认）= 按「时长 / MAXF」自动算，一次铺满全片
 #   WIDTH  抽帧宽度（默认 1920；1280 够看清 UI，1920 认得出小字，640 会糊）
-#   MODE   interval（默认，均匀采样）| scene（转场采样，长视频会被截断）
+#   MODE   interval（默认，均匀采样）| scene（转场采样，长视频会被截断）| stable（稳定帧，数学/代码用）
 # 环境变量: MAXF 最大帧数（默认 48）KEEP_VIDEO=1 保留源视频
+#           SETTLE 稳定帧的定格延迟秒数（默认 3）；SCENE_T 版面变化阈值（默认 0.004）
+#           STABLE_DIFF 判"已定格"的像素差阈值（默认 2.0，调大更宽松）
 set -euo pipefail
 
 URL="${1:?用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]}"
@@ -54,6 +56,20 @@ if [ "$MODE" = "scene" ]; then
     -vf "select='gt(scene,0.15)+not(mod(n,${STEP}))',showinfo,scale=${WIDTH}:-2" \
     -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
   grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
+elif [ "$MODE" = "stable" ]; then
+  # 稳定帧模式：scene 找版面变化 → 在变化点之后 SETTLE 秒取帧 → 再对比相邻两帧确认已定格。
+  # 数学板书、公式推导、代码演示必须用这个模式（interval 抽到的是写一半的中间态）。
+  SETTLE="${SETTLE:-3}"
+  SCENE_T="${SCENE_T:-0.004}"
+  HERE="$(cd "$(dirname "$0")" && pwd)"
+  echo "      稳定帧检测（SETTLE=${SETTLE}s SCENE_T=${SCENE_T}）…"
+  python "$HERE/extract-stable.py" "$SRC" "$OUT" \
+    --width "$WIDTH" --maxf "$MAXF" --settle "$SETTLE" --scene "$SCENE_T" \
+    --stable-diff "${STABLE_DIFF:-2.0}" 2>&1 | sed 's/^/      /'
+  [ -s frame_times.txt ] || { echo "      ⚠ 稳定帧提取失败，退回 interval 采样" >&2
+    ffmpeg -hide_banner -loglevel error -y -i "$SRC" \
+      -vf "fps=1/${EVERY:-20},scale=${WIDTH}:-2" -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg
+    : > frame_times.txt; }
 else
   ffmpeg -hide_banner -loglevel error -y -i "$SRC" \
     -vf "fps=1/${EVERY},scale=${WIDTH}:-2" \
@@ -74,7 +90,7 @@ i=0
 for f in frames/f_*.jpg; do
   [ -e "$f" ] || continue
   i=$((i + 1))
-  if [ "$MODE" = "scene" ]; then
+  if [ "$MODE" = "scene" ] || [ "$MODE" = "stable" ]; then
     t=$(sed -n "${i}p" frame_times.txt)
   else
     t=$(( (i - 1) * EVERY ))

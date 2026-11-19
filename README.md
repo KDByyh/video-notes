@@ -17,6 +17,40 @@
 
 这个 skill 的做法：**先降采样，再两遍读**。抽帧按「时长 ÷ 上限」自动算间隔、均匀取几十张，拼成 4×4 接触印相纸先扫结构，只对要写进笔记的数字和结论回读全分辨率单帧；转写稿按 25 秒合并成可读段落后再交给模型。
 
+## 按视频类型出不同结构
+
+同一套九节骨架套所有视频是错的：教程写成观点，读者拿不到命令；观点写成教程，读者被单一信源牵着走。所以正文有五套模板，先判类型再写：
+
+| 类型 | 判断特征 | 读者拿走什么 | 模板 |
+| --- | --- | --- | --- |
+| 教学 / how-to | 有操作步骤、软件界面、命令 | 照着做能复现 | `summary-template-tutorial.md` |
+| 科普 / explainer | 讲机制、讲原理、给数据 | 搞懂因果链 | `summary-template-explainer.md` |
+| 观点 / 评论 | 有明确主张，靠论证说服你 | 判断该不该信 | `summary-template-opinion.md` |
+| 访谈 / 播客 | 多人在说话，观点分散 | 知道谁说了什么 | `summary-template-interview.md` |
+| 数学 / 代码 | 有公式推导、代码逐行演示 | 公式能编译、代码能跑 | `summary-template-mathcode.md` |
+
+## 公式与代码：能精确捕捉，但只走画面这条路
+
+| 通道 | 能拿到什么 | 为什么不能只靠它 |
+| --- | --- | --- |
+| 画面截图 | 排版后的公式/代码原文，最接近真相 | 会被等间隔采样漏掉，且抽到的常是写一半的中间态 |
+| 语音转写 | 讲解意图、变量含义、坑 | 口语没有结构信息，分式/上下标/求和范围全丢；代码标识符（`i`/`1`/`l`、`_`、大小写）必错且错得没痕迹 |
+| 站方字幕 | 更准的叙述稿 | 基本不含公式 |
+| UP 简介里的讲义/仓库 | 真正的原文 | 不是每支视频都有 |
+
+所以 `math-code` 档做了三件事：
+
+1. **稳定帧抽帧**（`MODE=stable`）：先用 scene 检测找版面变化，再在变化点之后 3 秒取帧，最后对比相邻两帧确认"已经定格"才保留——拿到的不是推导中间态。
+2. **裁切放大**（`crop-zoom.sh`）：整帧里下标只有 10 像素高，裁到公式区域再 2~3 倍 lanczos 放大，等于把有效分辨率提上去。
+3. **誊写后校验**（`verify-code.py`）：Python 走 `ast.parse`、bash 走 `bash -n`、JSON 走解析、JavaScript 走 `node --check`、LaTeX 查括号与 `\begin/\end` 配对。**"能编译"是这里唯一客观的精度门槛。**
+
+```bash
+MAXF=150 SETTLE=3 bash scripts/fetch-hd.sh "URL" WORK auto 1920 stable
+bash scripts/crop-zoom.sh WORK/frames/f_00012.jpg --info
+bash scripts/crop-zoom.sh WORK/frames/f_00012.jpg crop.png 120 380 780 300 3
+python scripts/verify-code.py NOTES.md --lang latex
+```
+
 ## 实测效果
 
 以 110 分钟、无字幕、1080P 的 Git 教程为例（RTX 5060 Laptop 8G + i7）：
@@ -37,6 +71,15 @@
 | CPU `int8` | 40 s | 7.4× | ≈ 15 分钟 |
 | `tiny` 模型（旧流程） | — | ≈ 3× | ≈ 32 分钟 |
 
+抽帧成本实测（32 分钟 1080P 视频）：
+
+| 模式 | 用时 | 产出 | 适用 |
+| --- | --- | --- | --- |
+| `interval` | 约 40 秒 | 40 帧，均匀覆盖 | 口播、观点、科普 |
+| `stable` + `MAXF=120` | **约 5 分钟** | 120 帧，全部为"已定格"版面 | 公式推导、代码演示 |
+
+`stable` 慢在要逐候选验证稳不稳（scene 候选 5176 个 → 瘦身到 240 → 定格校验后保留 120，25 个始终未定格的被丢掉）。这是刻意的代价：宁可多花 4 分钟，也不抄一张写了一半的板书。
+
 产物示例：`视频总结/Git-GitHub入门-BV1LwHv6LEYz/`，14 张 1920×1080 截图，终端命令逐字可读（`git config --global user.name "Mark"` 这种小字都能核对）。
 
 ---
@@ -46,12 +89,13 @@
 | tag | 内容 |
 | --- | --- |
 | `v1.0` | 初版：高清帧 + GPU 转写 + 合并稿 + 术语表。GPU 需要自己先把 CUDA 运行库配好 |
-| `v2.0` | 当前版：自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
+| `v2.0` | 自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
+| `v2.1` | 当前版：五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
 
 ```bash
 git checkout v1.0     # 看旧版
 git checkout main     # 回到最新
-git diff v1.0 v2.0    # 两版差异
+git diff v2.0 v2.1    # 本次新增了什么
 ```
 
 ---
@@ -208,13 +252,17 @@ flowchart TD
 | 路径 | 作用 |
 | --- | --- |
 | `SKILL.md` | skill 定义：契约、流程、失败分支 |
-| `scripts/fetch-hd.sh` | 高清下载 + 自动间隔抽帧 + 拼图 + 索引，自删源视频 |
+| `scripts/fetch-hd.sh` | 高清下载 + 抽帧（`interval`/`scene`/`stable`）+ 拼图 + 索引，自删源视频 |
+| `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
+| `scripts/crop-zoom.sh` | 裁公式/代码区域并放大；`--info` 给四块坐标，`--quadrants` 切四块 |
+| `scripts/verify-code.py` | 校验 Markdown 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/transcribe.py` | GPU 自适应转写（自动挂 CUDA DLL、自动选缓存模型），产逐句稿/合并稿/SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
 | `references/glossary.md` | ASR 系统性错词替换表（Git、数学建模、AI 工具等） |
-| `references/presets.md` | talk / screen / board 三档抽帧参数 |
-| `references/summary-template.md` | 正文九节骨架与配图规则 |
+| `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
+| `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检清单 |
+| `references/summary-template-*.md` | 五类正文骨架（tutorial / explainer / opinion / interview / mathcode） |
 | `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 依赖 |
 
 ## 术语表

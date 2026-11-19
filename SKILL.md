@@ -30,6 +30,18 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 - **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
 - 两者都要 → 转写与高清帧各取所需，共用同一个 WORK_DIR。
 
+**再判类型**，选对应模板（选错类型是这类笔记最常见的失败模式）：
+
+| 类型 | 判断特征 | 模板 | 抽帧 |
+| --- | --- | --- | --- |
+| 教学 / how-to | 有操作步骤、软件界面、命令 | `summary-template-tutorial.md` | `interval` 或 `scene` |
+| 科普 / explainer | 讲机制、讲原理、给数据 | `summary-template-explainer.md` | `interval` |
+| 观点 / 评论 | 有明确主张，靠论证说服你 | `summary-template-opinion.md` | `interval` |
+| 访谈 / 播客 | 多人在说话，观点分散 | `summary-template-interview.md` | `interval` |
+| 数学 / 代码 | 有公式推导、代码逐行演示 | `summary-template-mathcode.md` | **`stable`** |
+
+混合型按「主体 70%」归类，次要部分用该模板的附加小节承接，别把两套骨架硬拼。
+
 ### 1. 音频与转写
 
 ```bash
@@ -55,6 +67,19 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 - 档位见 `references/presets.md`：口播 talk / 录屏 screen / 板书 board。
 - 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，末尾删源视频。
 - **长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。
+- **数学/代码**：`MODE=stable`，`MAXF=120~160`，`SETTLE=3`。
+
+  ```bash
+  MAXF=150 SETTLE=3 bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 stable
+  ```
+
+  `stable` 先用 `mpdecimate` 找出画面真正变化的时刻，再往后 3 秒取帧——拿到的是「已经写完」的版面，不是推导写到一半的中间态。变化点超过上限 3 倍时脚本会提示你调大 MAXF。
+- **公式/小字认不清**：先看四块坐标，再裁切放大。
+
+  ```bash
+  bash <skill>/scripts/crop-zoom.sh frames/f_00012.jpg --info
+  bash <skill>/scripts/crop-zoom.sh frames/f_00012.jpg crop.png 120 380 780 300 3
+  ```
 
 ### 3. 读（两遍法）
 
@@ -65,7 +90,16 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 
 ### 4. 写正文
 
-按 `references/summary-template.md`：一句话结论 → 主线分节 → 时间轴 → 具体数字（标出处）→ 别误解的一点 → 存疑。
+按类型选模板（`references/summary-template.md` 是总入口）：结论先行 → 主线 → 时间轴 → 数字（标出处）→ 存疑。
+
+**数学/代码额外一步**：把誊写出的代码块和 LaTeX 块过一遍校验，`能编译`是唯一客观门槛。
+
+```bash
+python <skill>/scripts/verify-code.py NOTES.md            # 全部块
+python <skill>/scripts/verify-code.py NOTES.md --lang latex
+```
+
+FAIL 的块要么修，要么在正文里标红说明未验证——不要沉默通过。
 
 ### 5. 落盘 + 清理 + 自检
 
@@ -80,6 +114,7 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 - [ ] 图片总数 10~15
 - [ ] 专有名词都在画面上核对过，核不到写「存疑」
 - [ ] 时间轴与截图时间点一致
+- [ ] 数学/代码类：`verify-code.py` 跑过，失败块已修或标红
 
 ## 档位
 
@@ -88,6 +123,7 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 | quick | 合并稿 + 章节骨架 + 5 张图 | 5~8 分钟 |
 | standard | 上面这套（14 张图、精读关键段） | 10~15 分钟 |
 | deep | 全段精读 + 逐命令核对 + 20 张图 | 25~35 分钟 |
+| math-code | `stable` 抽帧 + 裁切放大 + LaTeX/代码校验 | 20~40 分钟（帧多、要回读） |
 
 ## 不要做
 
@@ -96,6 +132,8 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 - 不要把语音识别的专有名词直接写进正文；先过术语表，再用画面核对。
 - 不要留下 mp4/m4a，也不要把整段转写原文贴进 md。
 - 不要在没有画面证据时补写作者没说过的论证。
+- 不要从语音转写里抄公式或代码——口语没有结构信息，必错且错得没痕迹。
+- 不要在 interval 抽帧的中间态上抄板书：数学类先用 `MODE=stable`。
 
 ## 失败分支
 
@@ -112,18 +150,25 @@ bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 | 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
 | 多 P / 合集 | 用完整 `?p=` 参数，确认下载的是目标分 P |
 | 直播回放 / 无法下载 | 只做 probe 说明情况，不编造内容 |
+| `stable` 模式候选点过少 | 板书是渐变、`mpdecimate` 认为是同一帧；调低 `MPHI=512 MPLO=200`，或缩 `SETTLE` |
+| `stable` 模式候选点过多 | 提高 `SETTLE`，或把 `MAXF` 提到候选数的一半；帧多靠拼图定位 |
+| 公式被字幕遮挡 | 裁切掉底部 12~15% 再读；或选字幕未换行的帧（相邻帧对比） |
+| 代码块 `verify-code.py` FAIL | 回原帧重抄；故意不修就在正文标注「未通过校验」 |
 
 ## 资源
 
 | 文件 | 用途 |
 | --- | --- |
-| `scripts/fetch-hd.sh` | 高清下载 + 自动间隔抽帧 + 拼图 + 索引，自动删源视频 |
+| `scripts/fetch-hd.sh` | 高清下载 + 抽帧（`interval`/`scene`/`stable`）+ 拼图 + 索引，自动删源视频 |
+| `scripts/crop-zoom.sh` | 裁公式/代码区域并放大；`--info` 给四块坐标，`--quadrants` 切四块 |
 | `scripts/transcribe.py` | GPU 自适应转写 + 自动挂 CUDA DLL + 术语表 + 合并稿 + SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
+| `scripts/verify-code.py` | 校验 md 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验图片引用 |
 | `references/glossary.md` | ASR 系统性错词替换表 |
 | `references/presets.md` | talk / screen / board 三档参数 |
-| `references/summary-template.md` | 正文九节骨架与配图规则 |
+| `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检清单 |
+| `references/summary-template-{tutorial,explainer,opinion,interview,mathcode}.md` | 五类正文骨架 |
 | `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 运行库 |
 | `README.md` | 对外介绍与安装使用说明 |
 | `AGENTS.md` | 维护约定：每次改动必须提交推送 |
