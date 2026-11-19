@@ -72,7 +72,9 @@ def main() -> int:
         slug = re.sub(r"[\\/:*?\"<>|]", "_", slug.strip()) or "帧"
         n += 1
         # 命名必须带 时-分-秒，refetch.sh 才能只靠文件名反解取帧时刻
-        sec = int(round(exact))
+        # 用截断而不是四舍五入：与 frames_index.txt 的 mm:ss 完全一致，
+        # 否则 387.6s 会写成 06:28 而索引是 06:27，图注和索引对不上
+        sec = int(exact)
         h, rem = divmod(sec, 3600)
         m, s2 = divmod(rem, 60)
         dst = imgs / f"{n:02d}-{h:02d}-{m:02d}-{s2:02d}-{slug}.jpg"
