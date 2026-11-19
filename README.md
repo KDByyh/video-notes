@@ -92,12 +92,13 @@ python scripts/verify-code.py NOTES.md --lang latex
 | `v2.0` | 自动挂载 pip 版 CUDA 运行库并做 cublas 预检、模型自动选本地缓存、scene/interval 提示修正、补齐 README/AGENTS/LICENSE |
 | `v2.1` | 五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
 | `v3.0` | 产物闭环——`check-notes.py` 自检器、真实抽帧时间戳 + `source.json`、`pick-images.py` 时间戳命名、`refetch.sh` 按需补图 |
-| `v3.1` | 当前版：准确率与边界——`--initial-prompt` 术语前导、术语表分领域包（`--domain`）、退出码语义化（低分辨率 `exit 3` 停下问人，不再静默降质） |
+| `v3.1` | 准确率与边界——`--initial-prompt` 术语前导、术语表分领域包（`--domain`）、退出码语义化（低分辨率 `exit 3` 停下问人，不再静默降质） |
+| `v3.2` | 当前版：可维护性——`selftest.sh` 30 秒自证、读图预算可观测、`task-template.md` 长视频派单卡、`stable` 参数经验值 |
 
 ```bash
 git checkout v1.0     # 看旧版
 git checkout main     # 回到最新
-git diff v3.0 v3.1    # 本批改了什么
+git diff v3.1 v3.2    # 本批改了什么
 ```
 
 ---
@@ -277,6 +278,8 @@ flowchart TD
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
 | `scripts/glossary.py` | 术语表读取/替换的共用实现（分节筛选、长词优先） |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
+| `scripts/selftest.sh` | 30 秒自证：造坏样本，确认校验器真能抓到 |
+| `references/task-template.md` | 长视频派子代理用的任务卡（可选） |
 | `references/glossary.md` | ASR 系统性错词替换表，按「通用 / 数学建模 / Git / 视频」分节 |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
 | `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检命令 |

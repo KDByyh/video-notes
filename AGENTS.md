@@ -20,9 +20,8 @@
 # 1) 语法
 bash -n scripts/*.sh && python -m py_compile scripts/*.py
 
-# 2) 自检器：造一份坏笔记，确认能抓到（v3.1 起有 selftest.sh，现在先手工）
-printf '# 测试\n## 一\n![图1](images/01-00-00-00-a.jpg)\n' > /tmp/n.md
-python scripts/check-notes.py /tmp/n.md ; test $? -eq 1 || echo "FAIL 缺图没被抓到"
+# 2) 校验器自证（4 条断言，30 秒）
+bash scripts/selftest.sh              # 期望 SELFTEST PASS
 
 # 3) 90 秒样本，验证 GPU/CPU 两条路径都能出稿
 ffmpeg -hide_banner -loglevel error -y -i sample.m4a -t 90 t90.m4a

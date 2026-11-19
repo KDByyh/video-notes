@@ -4,6 +4,52 @@
 
 ---
 
+## v3.2 — 批次三：可维护性（2026-11-19）
+
+对应方案 O6 / O7 / O9 / O10 / O11。
+
+### O11 `scripts/selftest.sh`（新增）
+
+30 秒自证，四条断言：
+
+1. 合格样本 → `check-notes` PASS
+2. 缺一张图 → FAIL 且退出码 1
+3. 图注时间不在 `frames_index.txt` → WARN
+4. 语法错的代码块 → `verify-code` FAIL
+
+现场造图（ffmpeg testsrc 1920×1080）与索引，跑完自动清理。踩坑记录：Windows 上 python 往文件里写中文默认 GBK，grep 匹配不上，所以脚本开头 `export PYTHONIOENCODING=utf-8`。
+
+### O7 读图预算机制化
+
+`check-notes.py --budget-log`（批次一已实现）在本批补齐用法：每读完一次图往 `WORK/readlog.txt` 追加 `sheet 1` / `frame 12` / `crop 1`，收尾由自检器统计「拼图 / 单帧 / 裁切」三项并给超预算 WARN。SKILL.md 第 6 步写清这套动作。
+
+### O6 `references/task-template.md`（新增）
+
+长视频派子代理的任务卡：视频信息、类型与骨架、转写与帧索引路径、图注与命名硬规则、读图预算、完事必跑的命令、禁止清单。派发话术只有一句「先读 `WORK/task.md`，按它执行」。
+
+**不做硬隔离**：没有子代理能力时原地照 SKILL.md 做，行为一致；类型判断这种需要全局上下文的步骤不外包。
+
+### O9 `stable` 参数经验值
+
+SKILL.md 的 math-code 段补了一张「症状 → 调法」表（候选过少 / 过多 / 只覆盖前段），数值全部来自本机实测：3B1B 27:49 动画课用 `SCENE_T=0.012 SETTLE=2 MAXF=140` → 候选 650、保留 130 帧、覆盖 0:00–26:55。
+
+### O10 路由隔离
+
+不删触发词（会伤到自己的匹配），改为在 SKILL.md 开头加一句显式边界：只做总结/要点/时间轴/视频转文字，不产出逐段全覆盖长笔记，共存时用 `video-note`。
+
+### 涉及文件
+
+新增：`scripts/selftest.sh`、`references/task-template.md`
+修改：`SKILL.md`、`README.md`、`CHANGELOG.md`、`AGENTS.md`
+
+### 验收
+
+```bash
+bash scripts/selftest.sh      # SELFTEST PASS（4/4）
+```
+
+---
+
 ## v3.1 — 批次二：准确率与边界（2026-11-19）
 
 对应方案 O4 / O5 / O8。目标是**把干预提前到 ASR 之前**，并且**不再静默降质**。

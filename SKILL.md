@@ -8,6 +8,9 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 
 产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，本地不留音视频。
 
+> 与别人的 `video-note` skill 共存时：本 skill 只做「总结 / 要点 / 时间轴 / 视频转文字」，
+> 不产出逐段全覆盖的长笔记；需要那种请用 `video-note`。
+
 ## 硬性契约
 
 | 项 | 规则 |
@@ -84,7 +87,15 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
   MAXF=150 SETTLE=3 bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 stable
   ```
 
-  `stable` 先用 `mpdecimate` 找出画面真正变化的时刻，再往后 3 秒取帧——拿到的是「已经写完」的版面，不是推导写到一半的中间态。变化点超过上限 3 倍时脚本会提示你调大 MAXF。
+  `stable` 用 scene 检测找版面变化，再往后 `SETTLE` 秒取帧，最后比对相邻两帧像素差确认「已定格」——拿到的是已经写完的版面，不是推导写到一半的中间态。
+
+  | 症状 | 调法（本机实测值） |
+  | --- | --- |
+  | 候选点过少（板书渐变被判成同帧） | `SCENE_T=0.002 STABLE_DIFF=1.2` |
+  | 候选点过多（光标/滚动条持续小改动） | `SETTLE=4`，`SCENE_T=0.012~0.02`；帧数靠拼图定位，不要逐帧读 |
+  | 帧数打满但只覆盖前段 | 先看 `frames_index.txt` 末行时间；v2.1 起已修，若复现则把 `MAXF` 调到候选数 |
+
+  实测参考：3B1B 那支 27:49 动画课 `SCENE_T=0.012 SETTLE=2 MAXF=140` → 候选 650、保留 130 帧、覆盖 0:00–26:55。
 - **公式/小字认不清**：先看四块坐标，再裁切放大。
 
   ```bash
@@ -139,6 +150,22 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WO
 - WARN 逐条判断：旧命名（老产物）、图注时间不在索引（多半是四舍五入，回查 `frames_index.txt` 的第三列秒数）都属于要处理的信号。
 - 缺图/糊图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK DEST "DEST/<标题>-视频总结.md"` 按文件名里的时间戳从原视频（≤720P）补回来。
 - 数学/代码类额外跑 `verify-code.py`，失败块已修或标红。
+
+### 6. 读图预算（可观测，不是口号）
+
+每读完一次图，往 `WORK/readlog.txt` 追加一行：`sheet 1` / `frame 12` / `crop 1`。收尾交给自检器统计：
+
+```bash
+python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work WORK --budget-log WORK/readlog.txt
+```
+
+超预算（拼图 >3 / 单帧 >6 / 裁切 >4 / 合计 >9）会给 WARN，说明你在逐帧试错，回去用拼图定位。
+
+### 7. 长视频可派子代理（可选）
+
+>60 分钟、帧多、图多时，把 `references/task-template.md` 填成 `WORK/task.md` 再派出去，主上下文只留路径。
+派发话术只有一句：「先读 `WORK/task.md`，按它执行。」——别复述、别补充。
+没有子代理能力就原地自己做，行为一致；**不要为了隔离而牺牲类型判断**（那需要全局上下文）。
 
 ## 档位
 
@@ -203,6 +230,8 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WO
 | `references/presets.md` | talk / screen / board 三档参数 |
 | `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检清单 |
 | `references/summary-template-{tutorial,explainer,opinion,interview,mathcode}.md` | 五类正文骨架 |
+| `references/task-template.md` | 长视频派子代理用的任务卡（可选） |
+| `scripts/selftest.sh` | 30 秒自证：校验器能不能抓到坏产物 |
 | `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 运行库 |
 | `README.md` | 对外介绍与安装使用说明 |
 | `AGENTS.md` | 维护约定：每次改动必须提交推送 |
