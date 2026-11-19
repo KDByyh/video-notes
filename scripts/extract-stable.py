@@ -103,17 +103,16 @@ def main() -> int:
               f"（光标、进度条、滚动）。想按「页」抽就把 --scene 提到 {a.scene * 5:g} 再跑一次。",
               file=sys.stderr)
 
-    # 候选太多时先均匀瘦身到 MAXF*2，避免逐个验证耗光时间
-    work = thin(cands, max(a.maxf * 2, a.maxf))
+    # 先均匀瘦身到 MAXF 个候选：这样即使一部分候选最后没通过定格校验，
+    # 覆盖范围依然是整支视频（踩过的坑：瘦身到 MAXF*2 再逐个验证，帧数被前段吃满，
+    # 后半段一帧都没有）。
+    work = thin(cands, a.maxf)
     tmp_a = a.outdir / ".probe_a.jpg"
     tmp_b = a.outdir / ".probe_b.jpg"
 
     times: list[float] = []
     unstable = 0
-    idx = 0
     for c in work:
-        if idx >= a.maxf:
-            break
         picked = None
         for attempt in range(3):
             t = c + a.settle + attempt
@@ -134,8 +133,7 @@ def main() -> int:
         if picked is None:
             unstable += 1
             continue
-        idx += 1
-        dst = frames / f"f_{idx:05d}.jpg"
+        dst = frames / f"f_{len(times) + 1:05d}.jpg"
         tmp_a.replace(dst)
         times.append(picked)
 
