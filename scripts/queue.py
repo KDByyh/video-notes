@@ -14,6 +14,9 @@
     python queue.py add "https://..." --title "标题"
     python queue.py done 3 --out "D:\\...\\视频总结\\xxx"
     python queue.py fail 3 --note "缺 yt-dlp"
+    python queue.py rm 3                          # 删除单条
+    python queue.py rm --match 数维杯              # 按标题子串批量删
+    python queue.py rm --match 数维杯 --dry-run    # 只列不删
     python queue.py migrate                       # 给老记录补 id
 
 条目定位：纯数字按行号（1 起），否则按 id。
@@ -166,6 +169,35 @@ def cmd_fail(args: argparse.Namespace) -> None:
     print(f"已标记 fail：第 {rec['_line']} 行 {rec.get('id', '')} —— {args.note}")
 
 
+def cmd_rm(args: argparse.Namespace) -> None:
+    import shutil
+
+    rows = load()
+    if args.match:
+        targets = [r for r in rows if args.match in (r.get("title", "") + r.get("url", ""))]
+    elif args.key:
+        targets = [resolve(rows, args.key)]
+    else:
+        print("需要 KEY 或 --match TEXT", file=sys.stderr)
+        sys.exit(1)
+    if not targets:
+        print(f"没有匹配「{args.match}」的条目")
+        return
+    for rec in targets:
+        title = (rec.get("title") or "").replace("_哔哩哔哩_bilibili", "")
+        print(f"  #{rec['_line']:<3} {rec.get('status', '?'):<7} {bvid(rec.get('url', '')):<12} {title[:50]}")
+    if args.dry_run:
+        print(f"--dry-run：将删除 {len(targets)} 条，未改动")
+        return
+    drop = {rec["_line"] for rec in targets}
+    keep = [r for r in rows if r["_line"] not in drop]
+    src = queue_path()
+    backup = src.parent / (src.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S"))
+    shutil.copy2(src, backup)
+    save(keep)
+    print(f"已删除 {len(targets)} 条，剩余 {len(keep)} 条；备份 {backup}")
+
+
 def cmd_migrate(_args) -> None:
     rows = load()
     changed = 0
@@ -205,6 +237,12 @@ def main() -> None:
     p_fail.set_defaults(func=cmd_fail)
 
     sub.add_parser("migrate", help="给老记录补 id").set_defaults(func=cmd_migrate)
+
+    p_rm = sub.add_parser("rm", help="删除条目（自动备份队列文件）")
+    p_rm.add_argument("key", nargs="?", help="行号或 id")
+    p_rm.add_argument("--match", default="", help="按标题/URL 子串批量删")
+    p_rm.add_argument("--dry-run", action="store_true", help="只列出，不删")
+    p_rm.set_defaults(func=cmd_rm)
 
     args = parser.parse_args()
     args.func(args)

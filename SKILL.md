@@ -38,6 +38,8 @@ python <skill>/scripts/queue.py list --all      # 全部历史
 python <skill>/scripts/queue.py add "URL" --title "标题"   # 没有浏览器按钮时手动入队
 python <skill>/scripts/queue.py done 15 --out "视频总结/xxx"
 python <skill>/scripts/queue.py fail 15 --note "缺 yt-dlp"
+python <skill>/scripts/queue.py rm --match 关键词 --dry-run   # 先看要删哪些
+python <skill>/scripts/queue.py rm --match 关键词             # 批量删（自动备份 queue.jsonl）
 ```
 
 - 条目定位：纯数字按行号（1 起），否则按 `id`。

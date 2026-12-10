@@ -4,6 +4,22 @@
 
 ---
 
+## v3.3.1 — 队列可删（2026-12-10）
+
+新增 `scripts/queue.py rm`：
+
+```bash
+python scripts/queue.py rm 15                        # 按行号或 id
+python scripts/queue.py rm --match 数维杯 --dry-run    # 按标题/URL 子串，先列不删
+python scripts/queue.py rm --match 数维杯              # 真删
+```
+
+删除前自动备份成 `queue.jsonl.bak-<时间戳>`，删错了直接拷回来。
+
+首用：清掉队列里 11 条「数维杯」（10 条已完成历史 + 1 条从 11-20 一直 pending 的完整跟练），保留今天投的 6 条美赛与早先 4 条（Git / Anthropic / 拉普拉斯两讲）。21 条 → 10 条，pending 7 → 6，`/health` 同步。
+
+---
+
 ## v3.3 — 队列跨工作区（2026-12-10）
 
 起因：用户要换工作区。原先把队列和服务放在 `<工作区>\.webhook\`，换个目录就找不到队列，数据还跟代码混在一起。

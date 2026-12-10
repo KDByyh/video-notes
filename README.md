@@ -253,6 +253,8 @@ python scripts/queue.py list --all --json          # 全部历史，机器可读
 python scripts/queue.py add "https://www.bilibili.com/video/BVxxxx" --title "标题"   # 没有按钮时手动入队
 python scripts/queue.py done 15 --out "视频总结/xxx"  # 做完标记（行号或 id）
 python scripts/queue.py fail 15 --note "缺 yt-dlp"    # 跑不动就写明原因，别留 pending
+python scripts/queue.py rm --match 数维杯 --dry-run    # 按标题/URL 子串批量删，先试跑
+python scripts/queue.py rm --match 数维杯              # 真删，自动备份 queue.jsonl
 ```
 
 浏览器侧（Edge + 篡改猴）：把 `webhook/bili-notes.user.js` 里的 `__TOKEN__` 换成 `token.txt` 的内容，装进篡改猴后 B 站视频页右下角会出现「📝 提取笔记」。
