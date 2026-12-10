@@ -24,6 +24,28 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 自检 | 收尾跑 `check-notes.py`，**PASS 才算写完** |
 | 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张 + 裁切 ≤4 张，**总读图不超过 9 次** |
 
+## 队列模式（跨工作区）
+
+用户说「处理队列」「队列里还有几条」「把投递的那些都做了」时走这条路。**队列是全局的，跟当前工作区无关**——换到任何目录都能读：
+
+```
+%USERPROFILE%\.dsh\video-notes-hook\queue.jsonl
+```
+
+```bash
+python <skill>/scripts/queue.py list            # 只看 pending（默认）
+python <skill>/scripts/queue.py list --all      # 全部历史
+python <skill>/scripts/queue.py add "URL" --title "标题"   # 没有浏览器按钮时手动入队
+python <skill>/scripts/queue.py done 15 --out "视频总结/xxx"
+python <skill>/scripts/queue.py fail 15 --note "缺 yt-dlp"
+```
+
+- 条目定位：纯数字按行号（1 起），否则按 `id`。
+- 每条按本 skill 正常流程做完后 `done --out <产物目录>`；跑不动就 `fail --note`，别留 pending 挂着。
+- 产物落在**当前工作区**的 `视频总结/<短名>-<BV或ID>/`——队列在全局，产物在本地，这是故意的。
+- 服务端只有一处：`webhook/hook_server.py`（`pythonw` 常驻，计划任务 `dsh-hook-server` 保活），`curl 127.0.0.1:8765/health` 能看到队列路径与条数。
+- 数据目录可用环境变量 `VIDEO_NOTES_QUEUE_DIR` 覆盖（自测、开第二条队列时用）。
+
 ## 流程
 
 ### 0. 判路线
@@ -226,6 +248,10 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work WOR
 | `scripts/transcribe.py` | GPU 自适应转写 + 自动挂 CUDA DLL + 术语表 + 合并稿 + SRT |
 | `scripts/merge-transcript.py` | 已有转写稿的后处理：按窗口合并 + 术语替换 |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验图片引用 |
+| `scripts/queue.py` | 全局投递队列的读/写（`path`/`list`/`add`/`done`/`fail`），换工作区照样能用 |
+| `webhook/hook_server.py` | 本机 127.0.0.1:8765 接 B 站按钮投递；数据写到全局队列目录 |
+| `webhook/bili-notes.user.js` | 篡改猴脚本模板（`__TOKEN__` 用数据目录 `token.txt` 替换后安装） |
+| `webhook/start-hook.bat` | 手动起服务（正常情况下计划任务已经保活） |
 | `references/glossary.md` | ASR 系统性错词替换表 |
 | `references/presets.md` | talk / screen / board 三档参数 |
 | `references/summary-template.md` | 类型总入口 + 共用硬规则 + 自检清单 |

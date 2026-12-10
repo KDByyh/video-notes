@@ -1,0 +1,214 @@
+#!/usr/bin/env python
+"""queue.py —— 跨工作区读写视频投递队列。
+
+队列是全局的，跟当前工作区无关（换工作区照样找得到）：
+
+    %USERPROFILE%\\.dsh\\video-notes-hook\\queue.jsonl
+
+环境变量 VIDEO_NOTES_QUEUE_DIR 可覆盖数据目录（自测、开多队列时用）。
+
+    python queue.py path                          # 打印队列绝对路径
+    python queue.py list                          # 只看 pending
+    python queue.py list --all                    # 全部记录
+    python queue.py list --all --json             # 机器可读
+    python queue.py add "https://..." --title "标题"
+    python queue.py done 3 --out "D:\\...\\视频总结\\xxx"
+    python queue.py fail 3 --note "缺 yt-dlp"
+    python queue.py migrate                       # 给老记录补 id
+
+条目定位：纯数字按行号（1 起），否则按 id。
+
+退出码：0 正常 / 1 参数错或找不到条目 / 2 队列文件不存在
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+
+DEFAULT_DIR = Path.home() / ".dsh" / "video-notes-hook"
+
+# 被管道捕获时（PowerShell、bash $(...)）Windows 默认按 GBK 编码输出，中文会成乱码。
+# 交互式控制台保持原样，只修管道这一侧。
+try:  # pragma: no cover
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:  # noqa: BLE001
+    pass
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("VIDEO_NOTES_QUEUE_DIR") or DEFAULT_DIR)
+
+
+def queue_path() -> Path:
+    return data_dir() / "queue.jsonl"
+
+
+def ensure_queue() -> Path:
+    path = queue_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.touch()
+    return path
+
+
+def load() -> list[dict]:
+    path = queue_path()
+    if not path.exists():
+        print(f"队列文件不存在：{path}", file=sys.stderr)
+        sys.exit(2)
+    rows: list[dict] = []
+    with open(path, encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError as exc:
+                print(f"第 {lineno} 行不是合法 JSON，已跳过：{exc}", file=sys.stderr)
+                continue
+            rec["_line"] = lineno
+            rows.append(rec)
+    return rows
+
+
+def save(rows: list[dict]) -> None:
+    path = queue_path()
+    tmp = path.with_suffix(".jsonl.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        for rec in rows:
+            clean = {k: v for k, v in rec.items() if not k.startswith("_")}
+            f.write(json.dumps(clean, ensure_ascii=False) + "\n")
+    os.replace(tmp, path)
+
+
+def resolve(rows: list[dict], key: str) -> dict:
+    for rec in rows:
+        if str(rec.get("_line")) == key or rec.get("id") == key:
+            return rec
+    print(f"找不到条目：{key}（用 list 看行号）", file=sys.stderr)
+    sys.exit(1)
+
+
+def bvid(url: str) -> str:
+    for part in url.split("/"):
+        if part.startswith(("BV", "av", "ep")):
+            return part.split("?")[0]
+    return "-"
+
+
+def cmd_path(_args) -> None:
+    print(ensure_queue())
+
+
+def cmd_list(args: argparse.Namespace) -> None:
+    rows = load()
+    show = rows if args.all else [r for r in rows if r.get("status") == "pending"]
+    if args.json:
+        clean = [{k: v for k, v in r.items() if not k.startswith("_")} for r in show]
+        print(json.dumps(clean, ensure_ascii=False, indent=2))
+        return
+    if not show:
+        print(f"队列 {queue_path()} 没有待处理条目")
+        return
+    print(f"队列 {queue_path()}")
+    print(f"{'#':>3}  {'状态':<7} {'时间':<19} {'稿件':<12} 标题")
+    for rec in show:
+        title = (rec.get("title") or "").replace("_哔哩哔哩_bilibili", "")
+        print(
+            f"{rec.get('_line'):>3}  {rec.get('status', '?'):<7} "
+            f"{rec.get('ts', ''):<19} {bvid(rec.get('url', '')):<12} {title[:56]}"
+        )
+    pending = sum(1 for r in rows if r.get("status") == "pending")
+    print(f"\n共 {len(rows)} 条，待处理 {pending} 条")
+
+
+def cmd_add(args: argparse.Namespace) -> None:
+    ensure_queue()
+    record = {
+        "id": uuid.uuid4().hex[:8],
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "url": args.url,
+        "title": (args.title or "").strip()[:200],
+        "status": "pending",
+    }
+    with open(queue_path(), "a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    print(f"已入队 {record['id']}  {args.url}")
+
+
+def cmd_done(args: argparse.Namespace) -> None:
+    rows = load()
+    rec = resolve(rows, args.key)
+    rec["status"] = "done"
+    rec["done_ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    if args.out:
+        rec["out"] = str(Path(args.out).resolve())
+    save(rows)
+    print(f"已标记 done：第 {rec['_line']} 行 {rec.get('id', '')} -> {rec.get('out', '(未给产物路径)')}")
+    if args.out and not Path(args.out).exists():
+        print(f"警告：产物目录不存在 {args.out}", file=sys.stderr)
+
+
+def cmd_fail(args: argparse.Namespace) -> None:
+    rows = load()
+    rec = resolve(rows, args.key)
+    rec["status"] = "fail"
+    rec["note"] = args.note
+    rec["done_ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    save(rows)
+    print(f"已标记 fail：第 {rec['_line']} 行 {rec.get('id', '')} —— {args.note}")
+
+
+def cmd_migrate(_args) -> None:
+    rows = load()
+    changed = 0
+    for rec in rows:
+        if not rec.get("id"):
+            rec["id"] = uuid.uuid4().hex[:8]
+            changed += 1
+    if changed:
+        save(rows)
+    print(f"共 {len(rows)} 条，补 id {changed} 条")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="视频投递队列（全局，跨工作区）")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("path", help="打印队列路径").set_defaults(func=cmd_path)
+
+    p_list = sub.add_parser("list", help="列出条目（默认只看 pending）")
+    p_list.add_argument("--all", action="store_true", help="包含已完成")
+    p_list.add_argument("--json", action="store_true", help="输出 JSON")
+    p_list.set_defaults(func=cmd_list)
+
+    p_add = sub.add_parser("add", help="手动入队")
+    p_add.add_argument("url")
+    p_add.add_argument("--title", default="")
+    p_add.set_defaults(func=cmd_add)
+
+    p_done = sub.add_parser("done", help="标记完成并记录产物目录")
+    p_done.add_argument("key", help="行号或 id")
+    p_done.add_argument("--out", default="", help="产物目录")
+    p_done.set_defaults(func=cmd_done)
+
+    p_fail = sub.add_parser("fail", help="标记失败并写明原因")
+    p_fail.add_argument("key", help="行号或 id")
+    p_fail.add_argument("--note", required=True)
+    p_fail.set_defaults(func=cmd_fail)
+
+    sub.add_parser("migrate", help="给老记录补 id").set_defaults(func=cmd_migrate)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

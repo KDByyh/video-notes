@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # selftest.sh —— 30 秒自证：这套校验器真的能抓到坏产物，而不是永远打印 PASS
 #
-# 做四件事：
+# 做五件事：
 #   1) 缺图的笔记 → check-notes 必须 FAIL（退出码 1）
 #   2) 合格的笔记 → check-notes 必须 PASS（退出码 0）
 #   3) 图注时间与帧索引不符 → 必须给 WARN
 #   4) 语法错的代码块 → verify-code 必须 FAIL
+#   5) 队列在任意工作区都指向同一份 → queue.py 在别的 cwd 也能读到自己入的队
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -59,9 +60,9 @@ EOF
 
 # 1) 合格样本
 if $PY "$HERE/check-notes.py" "$good" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o1" 2>&1; then
-  say "PASS 1/4 合格样本被判 PASS"
+  say "PASS 1/5 合格样本被判 PASS"
 else
-  say "FAIL 1/4 合格样本被判 FAIL："; sed 's/^/    /' "$TMP/o1"; fail=1
+  say "FAIL 1/5 合格样本被判 FAIL："; sed 's/^/    /' "$TMP/o1"; fail=1
 fi
 
 # 2) 缺图
@@ -69,9 +70,9 @@ bad="$TMP/bad.md"
 sed 's#images/02-00-00-02-测试2.jpg#images/02-00-00-09-不存在.jpg#' "$good" > "$bad"
 $PY "$HERE/check-notes.py" "$bad" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o2" 2>&1
 if [ $? -eq 1 ] && grep -q "图片缺失" "$TMP/o2"; then
-  say "PASS 2/4 缺图被抓到（退出码 1）"
+  say "PASS 2/5 缺图被抓到（退出码 1）"
 else
-  say "FAIL 2/4 缺图没被抓到："; sed 's/^/    /' "$TMP/o2"; fail=1
+  say "FAIL 2/5 缺图没被抓到："; sed 's/^/    /' "$TMP/o2"; fail=1
 fi
 
 # 3) 图注时间不在索引里 → WARN
@@ -79,9 +80,9 @@ off="$TMP/off.md"
 sed 's#\*00:02 测试（1080P）\*#*09:59 测试（1080P）*#' "$good" > "$off"
 $PY "$HERE/check-notes.py" "$off" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o3" 2>&1
 if grep -q "图注时间不在帧索引内" "$TMP/o3"; then
-  say "PASS 3/4 图注时间错位给出 WARN"
+  say "PASS 3/5 图注时间错位给出 WARN"
 else
-  say "FAIL 3/4 图注时间错位没提示："; sed 's/^/    /' "$TMP/o3"; fail=1
+  say "FAIL 3/5 图注时间错位没提示："; sed 's/^/    /' "$TMP/o3"; fail=1
 fi
 
 # 4) 坏代码块
@@ -93,9 +94,30 @@ def f(:
 ```
 EOF
 if $PY "$HERE/verify-code.py" "$code" >"$TMP/o4" 2>&1; then
-  say "FAIL 4/4 坏代码块被判 PASS"; sed 's/^/    /' "$TMP/o4"; fail=1
+  say "FAIL 4/5 坏代码块被判 PASS"; sed 's/^/    /' "$TMP/o4"; fail=1
 else
-  say "PASS 4/4 坏代码块被 verify-code 抓到"
+  say "PASS 4/5 坏代码块被 verify-code 抓到"
+fi
+
+# 5) 队列与工作区解耦：入队后换个目录照样读得到，done 之后不再算 pending
+qdata="$TMP/qdata"
+(
+  cd "$TMP" || exit 1
+  VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" add \
+    "https://www.bilibili.com/video/BV1TEST00001" --title "自检样本" >"$TMP/o5a" 2>&1
+)
+qlist=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" list 2>&1 )
+qpath=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" path 2>&1 )
+( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" done 1 --out "$TMP" >/dev/null 2>&1 )
+qafter=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" list 2>&1 )
+if printf '%s' "$qlist" | grep -q "BV1TEST00001" \
+   && printf '%s' "$qpath" | grep -q "qdata" \
+   && printf '%s' "$qafter" | grep -q "没有待处理"; then
+  say "PASS 5/5 队列跨工作区可读（换个 cwd 仍指向同一份）"
+else
+  say "FAIL 5/5 队列没跨工作区通："
+  printf '%s\n%s\n%s\n' "$qlist" "$qpath" "$qafter" | sed 's/^/    /' | head -20
+  fail=1
 fi
 
 [ "$fail" = "0" ] && say "SELFTEST PASS" || say "SELFTEST FAIL"

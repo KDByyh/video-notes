@@ -15,6 +15,12 @@ transcript.srt
 frames_index.txt
 sheets_index.txt
 
+# 队列数据（正常在 %USERPROFILE%\.dsh\video-notes-hook，这里只是防止误指进仓）
+queue.jsonl
+queue.jsonl.tmp
+hook.log
+token.txt
+
 # Python
 __pycache__/
 *.pyc

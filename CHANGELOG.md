@@ -4,6 +4,64 @@
 
 ---
 
+## v3.3 — 队列跨工作区（2026-12-10）
+
+起因：用户要换工作区。原先把队列和服务放在 `<工作区>\.webhook\`，换个目录就找不到队列，数据还跟代码混在一起。
+
+### 数据外置（与工作区无关）
+
+```
+%USERPROFILE%\.dsh\video-notes-hook\
+├── queue.jsonl     # 投递队列
+├── hook.log        # 启动/入队日志
+└── token.txt       # 校验串（迁移时原样保留，已装的篡改猴脚本不用重装）
+```
+
+数据目录可用 `VIDEO_NOTES_QUEUE_DIR` 覆盖（自测、开第二条队列）。仓里不放任何队列数据。
+
+### 代码入仓 `webhook/`
+
+- `hook_server.py`：数据目录改为全局路径（启动时 `makedirs`）；入队记录加 `id`（8 位）；`GET /health` 现在返回 `queue` / `data_dir` / `pending` / `done`。
+- `bili-notes.user.js`：改成模板，`__TOKEN__` 由安装时替换，避免把校验串提交进 git。
+- `start-hook.bat`：从 `%~dp0` 起服务，打印队列位置。
+
+### 新增 `scripts/queue.py`
+
+```bash
+python scripts/queue.py path                      # 任何 cwd 都打印同一份路径
+python scripts/queue.py list [--all|--json]
+python scripts/queue.py add URL --title 标题
+python scripts/queue.py done 15 --out 视频总结/xxx   # 行号或 id
+python scripts/queue.py fail 15 --note "缺 yt-dlp"
+python scripts/queue.py migrate                   # 给老记录补 id
+```
+
+- 写队列用临时文件 + `os.replace`，不原地改。
+- 被管道捕获时强制 UTF-8 输出（Windows 默认 GBK 会让中文变乱码，这次实测踩到）。
+
+### 文档
+
+`SKILL.md` 新增「队列模式（跨工作区）」一节（触发词、命令、产物落在当前工作区），资源表补 4 行；`README.md` 补「投递队列」章节与目录表；`AGENTS.md` 加一条「队列数据不进仓」。
+
+### 验收
+
+| 项 | 结果 |
+| --- | --- |
+| `C:\Windows\Temp` 下 `queue.py list` | 打印 `…\.dsh\video-notes-hook\queue.jsonl`，7 条 pending |
+| `curl /health` | `{"ok":true,"pending":7,"done":14}` |
+| 错误 token POST | 403 |
+| 旧队列迁移 | 21 行原样搬过去，补 id 21 条 |
+| `selftest.sh` | PASS 5/5（第 5 条验「换 cwd 仍读到同一队列」） |
+| 旧 `.webhook\` | 只留转发 `start-hook.bat` + `读我.txt` |
+
+---
+
+## v3.2.1 — fix: 图片时间戳取整（2026-11-20）
+
+`pick-images.py` 之前用四舍五入算时间戳：索引 `387.6s` → `06:28`，而 `frames_index.txt` 与图注都是截断的 `06:27`，造成自检 WARN、补图时也对不上。改为 `int(exact)` 截断，三处一致。
+
+---
+
 ## v3.2 — 批次三：可维护性（2026-11-19）
 
 对应方案 O6 / O7 / O9 / O10 / O11。

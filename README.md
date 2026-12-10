@@ -231,6 +231,42 @@ python scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" -
 
 ---
 
+## 投递队列（可选，跨工作区）
+
+看视频时点一下浏览器按钮把链接丢进队列，之后换到任意工作区说一句「处理队列」，笔记就落在那边的 `视频总结/`。
+
+**队列是全局的，不在工作区里**：
+
+```
+%USERPROFILE%\.dsh\video-notes-hook\
+├── queue.jsonl     # 每行一条 {"id","ts","url","title","status"}
+├── hook.log        # 启动与入队日志
+└── token.txt       # 32 位校验串
+```
+
+代码在仓里（`webhook/`），数据在仓外——换工作区、删工作区都不影响队列。数据目录可用环境变量 `VIDEO_NOTES_QUEUE_DIR` 覆盖。
+
+```bash
+python scripts/queue.py path                       # 打印队列绝对路径（任何目录都指向同一份）
+python scripts/queue.py list                       # 只看 pending
+python scripts/queue.py list --all --json          # 全部历史，机器可读
+python scripts/queue.py add "https://www.bilibili.com/video/BVxxxx" --title "标题"   # 没有按钮时手动入队
+python scripts/queue.py done 15 --out "视频总结/xxx"  # 做完标记（行号或 id）
+python scripts/queue.py fail 15 --note "缺 yt-dlp"    # 跑不动就写明原因，别留 pending
+```
+
+浏览器侧（Edge + 篡改猴）：把 `webhook/bili-notes.user.js` 里的 `__TOKEN__` 换成 `token.txt` 的内容，装进篡改猴后 B 站视频页右下角会出现「📝 提取笔记」。
+
+服务侧只需一处：
+
+```powershell
+# 常驻 + 看门狗（登录启动，每 2 分钟检查一次，挂了自动拉起）
+schtasks /query /tn dsh-hook-server
+curl.exe http://127.0.0.1:8765/health      # {"ok":true,"queue":"…","pending":7,"done":14}
+```
+
+---
+
 ## 工作流（skill 内部）
 
 ```mermaid
@@ -279,6 +315,10 @@ flowchart TD
 | `scripts/glossary.py` | 术语表读取/替换的共用实现（分节筛选、长词优先） |
 | `scripts/assemble-notes.sh` | 建产物目录、搬索引、清理、校验引用 |
 | `scripts/selftest.sh` | 30 秒自证：造坏样本，确认校验器真能抓到 |
+| `scripts/queue.py` | 全局投递队列的读写（`path`/`list`/`add`/`done`/`fail`），换工作区照样能用 |
+| `webhook/hook_server.py` | 本机 `127.0.0.1:8765`，接浏览器按钮投递，写全局队列 |
+| `webhook/bili-notes.user.js` | 篡改猴脚本模板（`__TOKEN__` 换成数据目录里的 token） |
+| `webhook/start-hook.bat` | 手动启动服务（正常由计划任务保活） |
 | `references/task-template.md` | 长视频派子代理用的任务卡（可选） |
 | `references/glossary.md` | ASR 系统性错词替换表，按「通用 / 数学建模 / Git / 视频」分节 |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
