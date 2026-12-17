@@ -1,5 +1,7 @@
 # video-notes
 
+📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md)（含规划中的能力）
+
 把 B 站（或任何 yt-dlp 支持的站点）的视频，变成一份**能直接读的 Markdown 笔记 + 看得清的关键截图**，并在收尾时删掉下载的音视频。
 
 一个 [DSH](https://github.com/deepseek-ai)（DeepSeek Harness）skill，纯本地运行：`yt-dlp` 下载、`ffmpeg` 抽帧、`faster-whisper` 转写（有 GPU 自动用 GPU），不依赖任何云服务。
