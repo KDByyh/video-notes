@@ -37,3 +37,4 @@ desktop.ini
 # Local evaluation only
 transcript.*.json
 .eval/
+retry-*.json

@@ -177,7 +177,7 @@ def pick_attempts(models: list[str], device: str,
 def run(audio: Path, out: Path, model: str, lang: str, device: str,
         glossary: list[tuple[str, str]], window: int, beam: int,
         start: float = 0.0, end: float = 0.0, cuda_ok: bool = True,
-        initial_prompt: str = "", vad=True, diagnostics=False) -> int:
+        initial_prompt: str = "", vad=True, diagnostics=False, single_attempt=False) -> int:
     out = safe(out)
     for name in ("transcript.txt", "transcript.srt", "transcript_col.md"):
         if safe(out/name).exists():
@@ -195,7 +195,8 @@ def run(audio: Path, out: Path, model: str, lang: str, device: str,
     if not cuda_ok and device != "cpu":
         failures.append("CUDA 未通过运行库检测")
     last_err = None
-    for name, dev, ct in pick_attempts(resolve_model(model, device), device, cuda_ok):
+    attempts = pick_attempts(resolve_model(model, device), device, cuda_ok)
+    for name, dev, ct in (attempts[:1] if single_attempt else attempts):
         try:
             t0 = time.time()
             print(f"[asr] 尝试 {name} / {dev} / {ct}", file=sys.stderr)
@@ -302,6 +303,7 @@ def main() -> int:
     p.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
     p.add_argument("--glossary", type=Path, default=DEFAULT_GLOSSARY)
     p.add_argument("--window", type=int, default=25, help="合并稿每行覆盖的秒数")
+    p.add_argument("--single-attempt", action="store_true", help="仅运行一次，供局部复核使用")
     p.add_argument("--diagnostics", action="store_true", help="本地保存原始逐句结果与运行参数")
     p.add_argument("--no-vad", action="store_true")
     p.add_argument("--beam", type=int, default=5)
@@ -341,7 +343,7 @@ def main() -> int:
           + (f"，前导提示 {len(prompt)} 字" if prompt else ""), file=sys.stderr)
 
     code = run(a.audio, a.out, a.model, a.lang, a.device,
-               glossary, a.window, a.beam, a.start, a.end, cuda_ok, prompt, not a.no_vad, a.diagnostics)
+               glossary, a.window, a.beam, a.start, a.end, cuda_ok, prompt, not a.no_vad, a.diagnostics, a.single_attempt)
     if code != 0:
         # 退出码 4：所有模型/设备组合都失败，属于「素材或环境不足」，需要人决策
         print("[asr] 转写失败：检查音频是否含人声、模型是否可用", file=sys.stderr)

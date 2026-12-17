@@ -270,3 +270,6 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。只有 PUBLISHED 或 REUSED 后才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。
 
 投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。
+
+### 中文证据核对
+优先使用经核对、时间与当前分集一致的字幕。用 `python3 scripts/speech_review.py checked.srt --verified-srt --out WORK/checked` 导入到新目录，跳过 ASR。弹幕不能充当字幕。否则用 transcribe.py，分段交叉核对数字、否定词、菜单和术语。仅在发现冲突或漏识别时用 `python3 scripts/speech_review.py INPUT.m4a --out WORK --retry 1805 1812 --reason "金额冲突"`。参数为原片秒数，按实际争议替换。每个区间只试一次。读取 retry-*.review.json 候选，禁止直接拼回原稿。没有画面或可靠语音支持时在笔记列出时间和存疑原因。
