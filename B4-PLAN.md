@@ -1,6 +1,8 @@
 # B4 从读者能照做倒推教程笔记的交付流程
 
-2026-12-17 · 基线 `4f1553f` · 设计与验收方案，尚未实施 · [原始反馈](PHASE-B-FEEDBACK.md) · [试读记录表](references/b4-reading-trial.md)
+当前进度见[四点复查](B4-RESULTS.md)。B4.1 已分批实施，B4.3 尚未通过高清与复现验收。
+
+2026-12-17 · 基线 `4f1553f` · 设计与验收方案 · [原始反馈](PHASE-B-FEEDBACK.md) · [试读记录表](references/b4-reading-trial.md)
 
 ## 1. 先定义读者要交出的结果
 

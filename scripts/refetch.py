@@ -4,17 +4,21 @@ import re
 import subprocess
 import sys
 
+import frame_clock
 import material
 import quality
 import task
 
 
 def frame(src, seconds, dst, width=None):
-    filters = ['-vf',f'scale={width}:-2'] if width else []
-    subprocess.run(['ffmpeg','-nostdin','-v','error','-n','-ss',str(seconds),'-i',src,
-                    '-map','0:v:0','-frames:v','1',*filters,'-q:v','2',dst],check=True)
-    if not dst.is_file():
+    filters = 'showinfo' + (f',scale={width}:-2' if width else '')
+    result = subprocess.run(['ffmpeg','-nostdin','-v','info','-n','-ss',str(seconds),
+                             '-i',src,'-map','0:v:0','-frames:v','1','-vf',filters,
+                             '-q:v','2',dst],check=True,capture_output=True)
+    pts = next(frame_clock.times(result.stderr.decode(errors='replace').splitlines()),None)
+    if not dst.is_file() or pts is None:
         raise ValueError('指定时刻没有画面')
+    return round(seconds+float(pts),9)
 
 
 def run(a):
@@ -58,8 +62,8 @@ def run(a):
             out.write(a.note.read_bytes())
     (s/'images').mkdir(exist_ok=True)
     for ref,(seconds,step) in jobs.items():
-        frame(src,seconds,s/ref,width)
-        quality.record(s,s/ref,info,seconds,step)
+        actual = frame(src,seconds,s/ref,width)
+        quality.record(s,s/ref,info,actual,step)
     print(f"补图 {len(jobs)} 张，源 {info['height']}P。请核对图注和步骤。")
 
 

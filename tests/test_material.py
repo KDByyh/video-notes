@@ -42,6 +42,17 @@ class Material(unittest.TestCase):
         self.cmd('assemble-notes.sh','revision',rev)
         self.cmd('reading_trial.py',old/'index.md','v2/index.md')
 
+    def test_frame_trial(self):
+        path = self.root/'trial.mkv'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=size=640x360:r=5:d=5',path],check=True)
+        self.cmd('frame_trial.py',path,'trial','--preview-level','360','--seconds','0','1','2','3','--extra','4')
+        data = json.loads((self.root/'trial/source.json').read_text())
+        self.assertEqual(list(data['actual'].values()),[0,1,2,3,4])
+        from PIL import Image
+        for name,width in [('native.png',1280),('display.png',1520),('00-04.jpg',640)]:
+            with Image.open(self.root/'trial'/name) as im:
+                self.assertEqual(im.width,width)
+
     def test_match(self):
         original = dict(url='test',part=1,duration=10,start=0)
         for field in ('part','duration','start'):
