@@ -40,6 +40,13 @@ class Publication(unittest.TestCase):
         self.cmd(*args,code=1)
         self.assertEqual((self.root/'out/index.md').read_text(),'手改')
 
+    def test_text_fallback_keeps_original_open(self):
+        note = self.prepare('index.md')
+        (self.root/'work/plan.json').write_text(self.cmd('plan.py','standard','tutorial','--choice','text'))
+        self.cmd('assemble-notes.sh','work',note.parent)
+        self.cmd('queue.py','add','test')
+        self.cmd('queue.py','done','1','--out','out',code=1)
+
     def test_named_note(self):
         note = self.prepare('标题-视频总结.md')
         note.write_text(note.read_text()+'![](images/missing.jpg)')

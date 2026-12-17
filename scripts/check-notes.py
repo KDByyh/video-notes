@@ -10,13 +10,14 @@
 from __future__ import annotations
 
 import argparse
+import quality
 import json
 import re
 import sys
 from pathlib import Path
 
 IMG = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
-CAPTION = re.compile(r"^\*(\d{2}):(\d{2})\s+(.+?)（(\d{3,4})P）\*$")
+CAPTION = re.compile(r"^\*(\d{2}):(\d{2})\s+(.+?)（(\d{1,4})P）\*$")
 CITE = re.compile(r"（(画面|讲述)\s*(\d{1,2}:\d{2})）")
 HEAD = re.compile(r"^(#{1,3})\s+(.+)$")
 # 新命名 images/03-06-48-融资结构图.jpg；旧命名 images/03-融资结构图.jpg
@@ -67,6 +68,16 @@ def main() -> int:
 
     # 2) 图片引用：存在 + 宽度 + 命名
     refs = IMG.findall(text)
+    sizes, config, captions = {}, {}, {}
+    pending = None
+    for line in lines:
+        if match := IMG.search(line):
+            pending = match[1]
+        elif pending and (cap := CAPTION.match(line.strip())):
+            captions[pending] = cap
+            pending = None
+        elif line.strip():
+            pending = None
     missing, narrow, oldname = [], [], []
     for r in refs:
         if not re.fullmatch(r"images/[^/\\]+[.]jpg", r) or (base/"images").is_symlink() or (base/r).is_symlink():
@@ -81,7 +92,9 @@ def main() -> int:
         size = jpeg_size(f)
         if not size:
             fails.append(f"图片无法解码或尺寸未知 {r}")
-        elif size[0] < a.min_width:
+        else:
+            sizes[r] = size
+        if size and size[0] < a.min_width:
             narrow.append(f"{r} ({size[0]}x{size[1]})")
     uniq = len(set(refs))
     nums["图片引用"] = len(refs)
@@ -165,9 +178,14 @@ def main() -> int:
     nums["中文字数"] = len(re.findall(r"[\u4e00-\u9fff]", text))
     nums["存疑标记"] = text.count("存疑")
 
+    try:
+        report = quality.assess(base, a.work or base, config, sizes, captions, fails)
+    except (ValueError, TypeError, KeyError, OSError, IndexError, AttributeError):
+        fails.append("画质记录损坏")
+        report = {"original_complete": False}
     ok = not fails
     if a.json:
-        print(json.dumps({"ok": ok, "file": str(a.note), "numbers": nums,
+        print(json.dumps({"ok": ok, "quality": report, "file": str(a.note), "numbers": nums,
                           "fails": fails, "warns": warns}, ensure_ascii=False, indent=2))
     else:
         for f in fails:
@@ -175,7 +193,13 @@ def main() -> int:
         for w in warns:
             print(f"[WARN] {w}")
         print("[check] " + " · ".join(f"{k} {v}" for k, v in nums.items()))
-        print("PASS" if ok else f"FAIL（{len(fails)} 项）")
+        print("文件 PASS" if ok else f"文件 FAIL（{len(fails)} 项）")
+        if "images" in report:
+            levels = sorted({str(i["native"][1])+"P" if i["native"] else "未知" for i in report["images"]})
+            state = {True:"达标",False:"未达标",None:"未知"}[report["target_met"]]
+            print(f"[画质] 源 {','.join(levels) or '无图'} · 放大 {sum(bool(i['upscaled']) for i in report['images'])} 张"
+                  f" · 请求 {report['requested_height']}P {state} · 画面{'已核实' if report['verified'] else '未核实'}"
+                  f" · {report['choice']} · 原目标{'满足' if report['original_complete'] else '未确认'}")
     return 0 if ok else 1
 
 

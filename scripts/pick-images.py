@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import re
 import task
+import quality
 import sys
 from pathlib import Path
 
@@ -57,6 +58,7 @@ def main() -> int:
     task.check(task.safe(a.work), task.safe(a.dest))
     imgs = a.dest / "images"
     imgs.mkdir(parents=True, exist_ok=True)
+    source = quality.load(a.work/"source.json")
     n = 0
     for item in a.picks:
         if "=" not in item:
@@ -81,6 +83,7 @@ def main() -> int:
         dst = imgs / f"{n:02d}-{h:02d}-{m:02d}-{s2:02d}-{slug}.jpg"
         with dst.open("xb") as f:
             f.write(task.safe(src).read_bytes())
+        quality.record(a.dest, dst, source, exact, slug)
         print(f"{frame} ({mm:02d}:{ss:02d}) -> {dst.relative_to(a.dest)}")
 
     # 宽度自检

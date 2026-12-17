@@ -70,7 +70,7 @@ fi
             h,m,s = map(int,file.name.split('-')[1:4])
             shown = h*3600+m*60+s
             mm,ss = map(int,caption.split(':'))
-            article += f'![]({file.relative_to(stage)})\n*{caption} 测试（1080P）*\n'
+            article += f'![]({file.relative_to(stage)})\n*{caption} 测试（64P）*\n'
             results.append(dict(frame=frame, source=t, index=float(stamp),
                                 error=round(abs(float(stamp)-t),6), final=bits[-1],
                                 display_ok=shown==mm*60+ss==int(t),

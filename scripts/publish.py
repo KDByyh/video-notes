@@ -39,7 +39,7 @@ def inventory(root):
             raise ValueError(f'不安全的文件 {name}')
         if name == RECORD:
             continue
-        if not (name in ('source.json','frames_index.txt','sheets_index.txt','plan.json')
+        if not (name in ('source.json','images.json','frames_index.txt','sheets_index.txt','plan.json')
                 or (p.parent == root/'images' and p.suffix == '.jpg')
                 or (p.parent == root and p.suffix == '.md')):
             raise ValueError(f'非公开附件 {name}')
@@ -54,7 +54,7 @@ def source(root):
     return url
 
 
-def verify(root, url, task_id=None):
+def verify(root, url, task_id=None, require_complete=False):
     root = task.safe(root)
     data = json.loads(task.safe(root/RECORD).read_text(encoding='utf8'))
     files = inventory(root)
@@ -63,6 +63,11 @@ def verify(root, url, task_id=None):
             or [name for name in files if name.endswith('.md')] != [data['note']]
             or not (data['note']=='index.md' or data['note'].endswith('-视频总结.md'))):
         raise ValueError('发布记录、来源或文件内容冲突')
+    if require_complete:
+        result = subprocess.run([sys.executable,HERE/'check-notes.py',root/data['note'],'--json'],
+                                capture_output=True,text=True)
+        if result.returncode or not json.loads(result.stdout)['quality']['original_complete']:
+            raise ValueError("原目标未确认，预览或未核实的教程不能结单")
     return data
 
 
@@ -81,9 +86,16 @@ def publish(w, s):
     files = inventory(s)
     for cmd in (['check-notes.py', note, '--work', w, '--budget-log', w/'readlog.txt'],
                 ['verify-code.py', note, '--strict']):
-        subprocess.run([sys.executable, HERE/cmd[0], *cmd[1:]], check=True)
+        if cmd[0] == 'check-notes.py':
+            check = subprocess.run([sys.executable, HERE/cmd[0], *cmd[1:], '--json'],
+                                   stdout=subprocess.PIPE, text=True)
+            print(check.stdout)
+            check.check_returncode()
+            quality = json.loads(check.stdout)['quality']
+        else:
+            subprocess.run([sys.executable, HERE/cmd[0], *cmd[1:]], check=True)
     if not (s/RECORD).exists():
-        task.write(s/RECORD, dict(task_id=task_id, source=url, note=note.name, files=files))
+        task.write(s/RECORD, dict(original_complete=quality["original_complete"], task_id=task_id, source=url, note=note.name, files=files))
     verify(s, url, task_id)
     install(s,dest)
     print('PUBLISHED', dest)

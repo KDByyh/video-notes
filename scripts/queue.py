@@ -151,7 +151,7 @@ def cmd_done(args: argparse.Namespace) -> None:
     rec = update_target(rows, args.key)
     from publish import verify
     try:
-        verify(args.out, rec["url"], rec.get("task_id"))
+        verify(args.out, rec["url"], rec.get("task_id"), require_complete=True)
     except (ValueError, KeyError, OSError, TypeError) as err:
         sys.exit(f"拒绝完成 {err}")
     rec["status"] = "done"

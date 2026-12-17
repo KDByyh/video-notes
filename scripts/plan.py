@@ -12,15 +12,18 @@ DEPTH = {'quick': (1,5,5), 'standard': (10,14,15), 'deep': (1,20,20)}
 LIMITS = dict(sheet=3, frame=6, crop=4, total=9)
 
 
-def build(depth, kind, preset=None, zero=False, reason=''):
+def build(depth, kind, preset=None, zero=False, reason='', choice='original'):
     if zero and kind != 'interview':
         raise ValueError('仅纯访谈可选零图')
     if kind == 'math-code':
         preset = 'math-code'
     preset = preset or {'tutorial':'screen','explainer':'board'}.get(kind, 'talk')
+    zero = zero or choice == "text"
     low, target, high = (0,0,0) if zero else DEPTH[depth]
     extract = dict(zip(('every','width','mode','maxf'), PRESETS[preset]))
-    return dict(depth=depth, kind=kind, preset=preset, extract=extract,
+    return dict(delivery=dict(original="text" if zero and choice=="original" else "illustrated",
+                              choice=choice, height=1080 if kind in ("tutorial","math-code") else 720),
+                depth=depth, kind=kind, preset=preset, extract=extract,
                 images=dict(min=low,target=target,max=high,reason=reason.strip()),
                 reads=LIMITS, strict_code=preset=='math-code')
 
@@ -30,6 +33,7 @@ if __name__ == '__main__':
     ap.add_argument('depth', choices=DEPTH)
     ap.add_argument('kind', choices=['tutorial','explainer','opinion','interview','math-code'])
     ap.add_argument('--preset',choices=PRESETS)
+    ap.add_argument('--choice', choices=['original','preview','text'],default='original')
     ap.add_argument('--zero',action='store_true')
     ap.add_argument('--reason',default='')
     args = ap.parse_args()
