@@ -1,6 +1,6 @@
 # video-notes
 
-📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md)（含规划中的能力）
+📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md) · [第一阶段修改方案](PHASE-A.md)（含规划中的能力）
 
 把 B 站（或任何 yt-dlp 支持的站点）的视频，变成一份**能直接读的 Markdown 笔记 + 看得清的关键截图**，并在收尾时删掉下载的音视频。
 
