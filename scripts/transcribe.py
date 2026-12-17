@@ -34,7 +34,10 @@ DEFAULT_GLOSSARY = Path(__file__).resolve().parent.parent / "references" / "glos
 
 # 术语表读写抽到 glossary.py，merge-transcript.py 共用同一份实现
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from task import safe
 from glossary import apply_glossary, load_glossary  # noqa: E402
+# Keep the CLI queue.py from shadowing stdlib queue in model downloads.
+sys.path[:] = [p for p in sys.path if Path(p).resolve() != Path(__file__).resolve().parent]
 
 
 # --- CUDA DLL 引导 -------------------------------------------------------
@@ -174,7 +177,16 @@ def run(audio: Path, out: Path, model: str, lang: str, device: str,
         glossary: list[tuple[str, str]], window: int, beam: int,
         start: float = 0.0, end: float = 0.0, cuda_ok: bool = True,
         initial_prompt: str = "") -> int:
-    from faster_whisper import WhisperModel  # 延迟导入，--help 不需要它
+    out = safe(out)
+    for name in ("transcript.txt", "transcript.srt", "transcript_col.md"):
+        if safe(out/name).exists():
+            print(f"[asr] 输出已存在 {out/name}，请使用新目录", file=sys.stderr)
+            return 1
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as err:
+        print(f"[asr] 缺少转写依赖 faster-whisper {err}", file=sys.stderr)
+        return 1
 
     out.mkdir(parents=True, exist_ok=True)
     last_err = None
@@ -196,22 +208,26 @@ def run(audio: Path, out: Path, model: str, lang: str, device: str,
                 kwargs["clip_timestamps"] = [float(start), float(end)]
             segs, info = m.transcribe(str(audio), **kwargs)
             total = (end - start) if end > start else (getattr(info, "duration", 0) or 0)
+            limit = getattr(info, "duration", 0) or float("inf")
+            if end > start:
+                limit = min(limit, end)
             rows = []
             for s in segs:  # 生成器，边转边写
                 text = apply_glossary(s.text.strip(), glossary)
-                if not text:
+                stop = min(s.end, limit)
+                if stop <= s.start or not any(ch.isalnum() for ch in text):
                     continue
-                rows.append((s.start, s.end, text))
+                rows.append((s.start, stop, text))
                 if len(rows) % 40 == 0:
                     pct = f" {s.end / total * 100:.0f}%" if total else ""
                     print(f"[asr] {s.end:.0f}s{pct} …", file=sys.stderr)
             if not rows:
                 raise RuntimeError("零结果")
+            write_outputs(rows, out, window)
             dt = max(time.time() - t0, 1e-9)
             dur = rows[-1][1] - rows[0][0]
             print(f"[asr] 完成 {len(rows)} 句 / 覆盖 {dur:.0f}s / 用时 {dt:.0f}s "
                   f"({dur / dt:.1f}× 实时)  model={name} dev={dev}", file=sys.stderr)
-            write_outputs(rows, out, window)
             return 0
         except Exception as exc:  # noqa: BLE001
             last_err = exc
@@ -223,18 +239,18 @@ def run(audio: Path, out: Path, model: str, lang: str, device: str,
 
 def write_outputs(rows, out: Path, window: int) -> None:
     txt = out / "transcript.txt"
-    with txt.open("w", encoding="utf-8") as f:
+    with txt.open("x", encoding="utf-8") as f:
         f.write(f"# 转写：{len(rows)} 句，由 transcribe.py 生成\n")
         for a, b, t in rows:
             f.write(f"[{a:.1f}-{b:.1f}] {t}\n")
 
     srt = out / "transcript.srt"
-    with srt.open("w", encoding="utf-8") as f:
+    with srt.open("x", encoding="utf-8") as f:
         for i, (a, b, t) in enumerate(rows, 1):
             f.write(f"{i}\n{ts(a)} --> {ts(b)}\n{t}\n\n")
 
     md = out / "transcript_col.md"
-    with md.open("w", encoding="utf-8") as f:
+    with md.open("x", encoding="utf-8") as f:
         f.write(f"# 合并稿（每 {window}s 一行，共 {len(rows)} 句压缩自 transcript.txt）\n\n")
         buf, start = [], rows[0][0]
         for a, b, t in rows:
@@ -295,7 +311,7 @@ def main() -> int:
     if dlls:
         print(f"[asr] CUDA 运行库 {len(dlls)} 个目录已挂载（cublas={'OK' if cuda_ok else '缺失'}）",
               file=sys.stderr)
-    elif device != "cpu":
+    elif a.device != "cpu":
         print("[asr] 未找到 pip 版 CUDA 运行库，走 CPU。"
               "需要 GPU 可执行：pip install nvidia-cublas-cu12 nvidia-cudnn-cu12",
               file=sys.stderr)

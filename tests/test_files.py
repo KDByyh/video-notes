@@ -68,6 +68,8 @@ class Files(unittest.TestCase):
             p = self.root/name
             p.write_text('#!/bin/bash\n'+body)
             p.chmod(0o700)
+        (self.root/"plan.json").write_text(self.cmd("plan.py","quick","math-code"))
+        self.env["PLAN"] = "plan.json"
         for work,width,status in [('低 清','640',3),('中 断','1920',130)]:
             self.env.update(W=width, KEEP_VIDEO='0')
             self.cmd('fetch-hd.sh','url',work,code=status)

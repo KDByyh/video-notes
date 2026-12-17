@@ -42,7 +42,7 @@ if [ "${2:-}" = "--quadrants" ]; then
   for pos in "0 0" "$hw 0" "0 $hh" "$hw $hh"; do
     set -- $pos
     i=$((i + 1))
-    ffmpeg -hide_banner -loglevel error -y -i "$IN" \
+    ffmpeg -hide_banner -loglevel error -n -i "$IN" \
       -vf "crop=$hw:$hh:$1:$2,scale=iw*${SCALE}:-1:flags=lanczos" -q:v 2 \
       "$OUTDIR/q$i.jpg"
   done
@@ -56,7 +56,7 @@ SCALE="${6:-2}"
 # 越界保护：裁切框不能超出画面
 [ $((X + CW)) -le "$W" ] || { echo "裁切框超出宽度（X+W=$((X + CW)) > $W）" >&2; exit 1; }
 [ $((Y + CH)) -le "$H" ] || { echo "裁切框超出高度（Y+H=$((Y + CH)) > $H）" >&2; exit 1; }
-ffmpeg -hide_banner -loglevel error -y -i "$IN" \
+ffmpeg -hide_banner -loglevel error -n -i "$IN" \
   -vf "crop=${CW}:${CH}:${X}:${Y},scale=iw*${SCALE}:-1:flags=lanczos" -q:v 2 "$OUT"
 read -r OW OH < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height \
   -of csv=p=0 "$OUT" | tr ',' ' ')

@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-FENCE = re.compile(r"^```([A-Za-z0-9_+-]*)\s*$")
+FENCE = re.compile(r"^(`{3,}|~{3,})\s*([^\s`~]*)(?:\s+.*)?$")
 
 ALIASES = {
     "py": "python", "python3": "python",
@@ -38,17 +38,24 @@ def blocks(text: str):
     """返回 [(lang, start_line, code)]，start_line 是代码首行的行号（1 起）。"""
     out, lang, buf, start = [], None, [], 0
     for i, line in enumerate(text.splitlines(), 1):
-        m = FENCE.match(line.strip())
-        if m:
-            if lang is None:
-                lang = (m.group(1) or "").strip().lower()
+        stripped = line.strip()
+        if lang is None:
+            m = FENCE.match(stripped)
+            if m:
+                marker, lang = m.group(1), m.group(2).lower()
                 buf, start = [], i + 1
-            else:
-                out.append((lang, start, "\n".join(buf)))
-                lang = None
-            continue
-        if lang is not None:
+            elif stripped == "$$":
+                marker, lang, buf, start = "$$", "latex", [], i + 1
+            elif stripped.startswith("$$") and stripped.endswith("$$"):
+                out.append(("latex", i, stripped[2:-2]))
+        elif stripped == marker or (marker != "$$" and len(stripped) >= len(marker)
+                                    and not stripped.strip(marker[0])):
+            out.append((lang, start, "\n".join(buf)))
+            lang = None
+        else:
             buf.append(line)
+    if lang is not None:
+        raise ValueError(f"{start-1} {lang} FAIL 未闭合代码或公式块")
     return out
 
 
@@ -150,7 +157,11 @@ def main() -> int:
     a = ap.parse_args()
 
     text = a.markdown.read_text(encoding="utf-8", errors="replace")
-    items = blocks(text)
+    try:
+        items = blocks(text)
+    except ValueError as err:
+        print(err)
+        return 1
     if not items:
         print("N/A 没有找到代码块")
         return 0

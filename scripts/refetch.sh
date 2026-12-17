@@ -7,8 +7,8 @@ set -euo pipefail
 # Windows 上 "$PY" 往管道里写中文会按 GBK 编码，bash 拿到的就是乱码文件名
 export PYTHONIOENCODING=utf-8
 
-WORK="${1:?用法: refetch.sh WORK DEST_DIR NOTE.md [--min-width N] [--dry-run]}"
-DEST="${2:?缺少 DEST_DIR}"
+WORK="${1:?用法: refetch.sh WORK STAGE NOTE.md [--min-width N] [--dry-run]}"
+DEST="${2:?缺少 STAGE}"
 NOTE="${3:?缺少 NOTE.md}"
 shift 3 || true
 
@@ -36,7 +36,9 @@ import re, sys
 from pathlib import Path
 note, dest = Path(sys.argv[1]), Path(sys.argv[2])
 text = note.read_text(encoding="utf-8", errors="replace")
-for rel in re.findall(r"!\[[^\]]*\]\((images/[^)\s]+)\)", text):
+if note.absolute().parent != dest.absolute() or note.is_symlink():
+    sys.exit("正文必须在 STAGE")
+for rel in dict.fromkeys(re.findall(r"!\[[^\]]*\]\((images/[^)]+)\)", text)):
     if not re.fullmatch(r"images/[^/\\]+[.]jpg", rel):
         sys.exit("非法图片路径")
     if not (dest / rel).is_file():
@@ -49,6 +51,9 @@ if [ -z "$MISSING" ]; then
 fi
 
 if [ "$DRY" != 1 ]; then
+  for bin in yt-dlp ffmpeg ffprobe; do
+    command -v "$bin" >/dev/null || { echo "缺少 $bin" >&2; exit 2; }
+  done
   CACHE=$(mktemp -d "$WORK/refetch.XXXXXXXX")
   VIDEO=$(yt-dlp --ignore-config --no-overwrites --no-playlist --print after_move:filepath -f "bv*[height<=720]/b" -o "$CACHE/video.%(ext)s" -- "$URL")
   "$PY" "$HERE/task.py" record "$WORK" "$VIDEO" download 0
@@ -73,7 +78,7 @@ echo "$MISSING" | while read -r rel; do
     echo "[refetch] (dry-run) $rel ← ${sec}s"
     continue
   fi
-  ffmpeg -hide_banner -loglevel error -n -ss "$sec" -i "$VIDEO" \
+  ffmpeg -nostdin -hide_banner -loglevel error -n -ss "$sec" -i "$VIDEO" \
     -frames:v 1 -vf "scale=1920:-2" -q:v 2 "$dst"
   if [ -f "$dst" ]; then
     w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$dst")

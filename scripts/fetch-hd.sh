@@ -15,6 +15,8 @@ for bin in yt-dlp ffmpeg ffprobe; do
   command -v "$bin" >/dev/null 2>&1 || die 2 "缺少 $bin，先装上再来（见 README 依赖表）"
 done
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/runtime.sh"
 URL="${1:?用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]}"
 OUT="${2:?缺少 OUT_DIR}"
 EVERY="${3:-auto}"
@@ -29,8 +31,6 @@ print(e["every"],e["width"],e["mode"],e["maxf"])' "$PLAN")
 fi
 if [[ "$MODE" == stable ]]; then "$PY" -c "from PIL import Image" || die 2 "stable 需要 Pillow"; fi
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-source "$HERE/runtime.sh"
 task() { "$PY" "$HERE/task.py" "$@"; }
 task init "$OUT"
 if [[ -n "${PLAN:-}" ]]; then cp "$PLAN" "$OUT/plan.json"; fi
@@ -145,14 +145,14 @@ printf '# frames: width=%s mode=%s count=%s\n# time = video-relative mm:ss (+ ex
 NFRAME=$(ls frames/f_*.jpg 2>/dev/null | wc -l)
 NTIME=$(wc -l < frame_times.txt 2>/dev/null | tr -d ' ')
 if [ "${NFRAME:-0}" != "${NTIME:-0}" ]; then
-  echo "      ⚠ 帧数 ${NFRAME} 与真实时间戳 ${NTIME} 不一致，索引可能错位（检查 showinfo.log）" >&2
+  die 4 "帧数 ${NFRAME} 与真实时间戳 ${NTIME} 不一致，索引可能错位（检查 showinfo.log）" >&2
 fi
 i=0
 for f in frames/f_*.jpg; do
   [ -e "$f" ] || continue
   i=$((i + 1))
   t=$(sed -n "${i}p" frame_times.txt)
-  t=${t:-0}
+  [[ -n "$t" ]] || die 4 "缺失时间戳"
   mm=$(( ${t%.*} / 60 )); ss=$(( ${t%.*} % 60 ))
   printf '%s\t%02d:%02d\t%s\n' "$(basename "$f")" "$mm" "$ss" "$(printf '%.1f' "$t")" \
     >> frames_index.txt

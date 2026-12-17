@@ -4,3 +4,5 @@ faster-whisper>=1.0.0
 # 有 NVIDIA 显卡时再装下面三个，才能走 CUDA：
 #   pip install -r requirements-cuda.txt
 Pillow>=9
+# faster-whisper 1.2.1 calls av.open(metadata_errors=...), tested on 16.1
+av>=11,<17

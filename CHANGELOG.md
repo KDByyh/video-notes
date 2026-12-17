@@ -245,3 +245,7 @@ bash scripts/selftest.sh      # SELFTEST PASS（4/4）
 ### 2026-12-17 A5
 - webhook 与 CLI 共用跨进程锁，锁内重读、同目录临时文件原子替换。claim 返回稳定 ID，创建 WORK 前传入 VIDEO_NOTES_TASK_ID。
 - 验证双进程争抢、删除前序行后按 ID 完成、并发追加 8 条、损坏行拒写及模拟 webhook 投递。
+
+### 2026-12-17 阶段 A 集成回归
+- 修复 CPU 入口变量、同名 queue 模块遮蔽、PyAV 版本冲突、转写时间越界及覆盖旧稿。修正 PLAN 和 stable 初始化顺序，抽帧时间戳不齐时拒绝交付。补充未闭合围栏与公式检查、补图依赖检查、裁切拒绝覆盖。
+- 90 秒本地合成回归详情见 PHASE-A.md §5，中文 tiny 结果仍有漏识别。

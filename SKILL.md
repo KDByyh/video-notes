@@ -107,7 +107,7 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 
 - `EVERY=auto` 时脚本按 `时长/MAXF` 自动定间隔，**一次就铺满全片**。
 - 档位见 `references/presets.md`：口播 talk / 录屏 screen / 板书 board。
-- 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，末尾删源视频。
+- 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，按登记清理下载副本，KEEP_VIDEO=1 可保留。
 - **长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。
 - **数学/代码**：`MODE=stable`，`MAXF=120~160`，`SETTLE=3`。
 
@@ -239,7 +239,7 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 
 | 文件 | 用途 |
 | --- | --- |
-| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，自动删源视频 |
+| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，按登记清理下载副本 |
 | `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
 | `scripts/pick-images.py` | 按帧号选图并生成 `NN-HH-MM-SS-slug.jpg` |
 | `scripts/check-notes.py` | 成品自检：图片/图注/时间轴/清理/出处，输出 PASS/FAIL 与量化数字 |

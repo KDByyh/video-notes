@@ -123,9 +123,10 @@ git clone https://github.com/KDByyh/video-notes.git \
 | `ffmpeg` + `ffprobe` | 抽帧、拼图、探测分辨率 | `ffmpeg -version` |
 | Python 3.10+ | 转写与合并脚本 | `python -V` |
 | `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python -c "import faster_whisper"` |
+| `Pillow` | 稳定帧和图片解码 | `python3 -c "from PIL import Image"` |
 
 ```bash
-pip install -r requirements.txt        # 只装 faster-whisper
+pip install -r requirements.txt        # 安装转写依赖和 Pillow
 ```
 
 ### 有 NVIDIA 显卡时再加一步

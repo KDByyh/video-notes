@@ -5,7 +5,7 @@ choose_python() {
   local candidates=(python3 python)
   if [[ -v PYTHON ]]; then candidates=("$PYTHON"); fi
   for candidate in "${candidates[@]}"; do
-    if resolved=$("$candidate" -c 'import sys; assert sys.version_info >= (3,10); print(sys.executable)' 2>/dev/null) && [[ -n "$resolved" ]]; then
+    if resolved=$("$candidate" -c 'import sys; sys.exit(2) if sys.version_info < (3,10) else print(sys.executable)' 2>/dev/null) && [[ -n "$resolved" ]]; then
       PY="$resolved"
       return 0
     fi

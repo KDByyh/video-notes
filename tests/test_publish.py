@@ -24,7 +24,7 @@ class Publication(unittest.TestCase):
         note = self.prepare('index.md')
         body = note.read_text()
         args = ['assemble-notes.sh','work',note.parent]
-        for invalid in ['![](images/missing.jpg)','```python\ndef (\n```']:
+        for invalid in ['~~~python\nif (', '$$x_{i$$', '![](images/missing.jpg)','```python\ndef (\n```']:
             note.write_text(body+invalid)
             self.cmd(*args,code=1)
             self.assertFalse((self.root/'out').exists())
