@@ -396,3 +396,14 @@ python3 tests/test_timing.py
 ```
 
 每组用新目录，只改变一个变量（--no-vad、--initial-prompt 或模型）。诊断包含本地原文和提示词，不要公开。评分按整段计算原始和术语替换后的 CER。逐句列出时间相交的识别段，命中为归一化后包含完整原句；最长漏段仅统计无识别段相交的连续标注句。长段跨句、数字与否定词仍需人工复核。退出 1 需复核内容，2 表示缺少输入或工具。无异常也不能替代人工质量验收。
+
+### 私有转写存档和阅读对照
+仅在用户选择保留转写时启用。归档到已有的私有目录，放在成品和仓库外。第二个输入可以是 `transcript.diagnostics.json`（原文与术语替换结果分栏）或 `transcript.txt`（仅处理后文本，配合来源标记区分已核对字幕）。一次只输出时间相交的片段，单位秒，左闭右开。缺存档或无匹配返回 1，改查正文时间轴和截图。
+
+```bash
+python3 scripts/evidence.py PRIVATE/transcript.jsonl --store WORK/source.json WORK/transcript.diagnostics.json
+python3 scripts/evidence.py PRIVATE/transcript.jsonl --range 1808 1809
+python3 scripts/reading_trial.py OLD/index.md NEW/index.md --logs OLD_WORK/readlog.txt NEW_WORK/readlog.txt
+```
+
+先为同一视频写下章节、必要画面和问题，再用相同素材生成 standard 与分层版。读者只看其中一版，记录从开始到读完的分钟数，闭卷按同一组题评分。用 `--observations FILE` 传 JSON，如 `{"standard":{"minutes":12,"correct":4,"questions":5},"layered":{}}`。另可登记 missed_steps、input_tokens、output_tokens、peak_context、interventions，均为实测计数。未知输出 null。两版共用证据时注明共享，不要重复计费。

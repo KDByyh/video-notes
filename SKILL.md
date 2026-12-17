@@ -273,3 +273,6 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 
 ### 中文证据核对
 优先使用经核对、时间与当前分集一致的字幕。用 `python3 scripts/speech_review.py checked.srt --verified-srt --out WORK/checked` 导入到新目录，跳过 ASR。弹幕不能充当字幕。否则用 transcribe.py，分段交叉核对数字、否定词、菜单和术语。仅在发现冲突或漏识别时用 `python3 scripts/speech_review.py INPUT.m4a --out WORK --retry 1805 1812 --reason "金额冲突"`。参数为原片秒数，按实际争议替换。每个区间只试一次。读取 retry-*.review.json 候选，禁止直接拼回原稿。没有画面或可靠语音支持时在笔记列出时间和存疑原因。
+
+### 分层阅读实验
+写作前标出章节、必要画面、核查问题。教程按概览、知识地图、核心步骤、时间轴和追问组织。优先核对影响结果的设置、冲突处和最终状态。低密度片段在时间轴保留位置。标清来源、AI 补充、推论和存疑，放大图片仍标源画质。总读图上限 9 次。仅在用户要求保留时用 evidence.py 将转写存到成品之外；按区间检索，不把全文带入笔记。对照时用 reading_trial.py 记录实测和未知项。

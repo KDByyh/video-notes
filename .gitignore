@@ -38,3 +38,4 @@ desktop.ini
 transcript.*.json
 .eval/
 retry-*.json
+transcript*.jsonl
