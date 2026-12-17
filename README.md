@@ -385,3 +385,14 @@ MIT
 在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。
 
 投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。
+
+### 阶段 B 离线核对
+将参考稿与评测结果保存在仓库外或忽略的 `.eval/`。参考稿为有序、不重叠的 JSON 数组，每句如 `{"start":3,"end":6,"text":"不要超过-1.5%","key":true,"numbers":["-1.5%"],"negations":["不要"]}`。纯静音用空字符串。时间单位为相对视频起点的秒。
+
+```bash
+python3 scripts/transcribe.py INPUT.m4a --out .eval/base --model tiny --device cpu --lang zh --beam 5 --diagnostics
+python3 scripts/score_asr.py .eval/ref.json .eval/base/transcript.diagnostics.json
+python3 tests/test_timing.py
+```
+
+每组用新目录，只改变一个变量（--no-vad、--initial-prompt 或模型）。诊断包含本地原文和提示词，不要公开。评分按整段计算原始和术语替换后的 CER。逐句列出时间相交的识别段，命中为归一化后包含完整原句；最长漏段仅统计无识别段相交的连续标注句。长段跨句、数字与否定词仍需人工复核。退出 1 需复核内容，2 表示缺少输入或工具。无异常也不能替代人工质量验收。

@@ -1,0 +1,102 @@
+"""Offline end-to-end source clock audit. The last stripe indicates final state."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from fractions import Fraction
+from test_files import S
+
+
+def run(*args, **kw):
+    return subprocess.check_output(args, text=True, **kw)
+
+
+def audit(rate='10', duration=90, offset=0, mode='interval'):
+    from PIL import Image
+    for tool in ('ffmpeg','ffprobe','bash'):
+        if not shutil.which(tool):
+            raise FileNotFoundError(tool)
+    with tempfile.TemporaryDirectory(prefix='时间 核对') as tmp:
+        root = Path(tmp)
+        src = root/'source.mkv'
+        fps = Fraction(rate)
+        # Twelve binary stripes encode the frame number. The final stripe changes
+        # at 85 s. Lossless video plus wide cells survive the JPEG round trip.
+        count = int(duration*fps)
+        frames = bytearray()
+        for n in range(count):
+            bits = [n >> b & 1 for b in range(12)] + [int(n/fps >= 85)]
+            frames.extend(b''.join(bytes([230 if bit else 16])*16 for bit in bits)*64)
+        subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','gray',
+                        '-s','208x64','-r',rate,'-i','-','-c:v','ffv1',
+                        '-output_ts_offset',str(offset),src],input=frames,check=True)
+        pts = json.loads(run('ffprobe','-v','error','-show_frames','-show_entries',
+                            'frame=best_effort_timestamp_time','-of','json',src))['frames']
+        times = [float(frame['best_effort_timestamp_time']) for frame in pts]
+        assert abs(times[0]-offset)<.001
+        times = [round(t-times[0],6) for t in times]
+        downloader = root/'yt-dlp'
+        downloader.write_text("""#!/bin/bash
+if [[ "$*" == *skip-download* ]]; then echo 测试; else
+  cp "$SOURCE" video.mkv && echo video.mkv
+fi
+""")
+        downloader.chmod(0o700)
+        w = root/'work'
+        env = dict(os.environ, PATH=tmp+':'+os.environ['PATH'], SOURCE=str(src),
+                   MAXF='20', ALLOW_LOWRES='1', PLAN='', PYTHON=sys.executable,
+                   VIDEO_NOTES_QUEUE_DIR=str(root/'queue'))
+        run('bash',S/'fetch-hd.sh','local',w,'auto','208',mode,env=env,stderr=subprocess.PIPE)
+        index = [line.split() for line in (w/'frames_index.txt').read_text().splitlines()
+                 if line.startswith('f_')]
+        raw = (w/'frame_times.txt').read_text().splitlines()
+        assert len(index)==len(raw)==len(list((w/'frames').glob('*.jpg'))) > 0
+        stage = Path(run(sys.executable,S/'task.py','stage',w,root/'out').strip())
+        run(sys.executable,S/'pick-images.py',w,stage,
+            *(name+'=测试' for name,_,_ in index),stderr=subprocess.PIPE)
+        images = sorted((stage/'images').glob('*.jpg'))
+        assert len(images)==len(index)
+        results = []
+        article = '# 测试\n## 一\n## 二\n## 三\n'
+        for (name, caption, stamp), file, value in zip(index,images,raw):
+            with Image.open(file) as im:
+                bits = [int(im.convert('L').getpixel((16*b+8,32))>128) for b in range(13)]
+            frame = sum(bit<<b for b,bit in enumerate(bits[:12]))
+            t = times[frame]
+            h,m,s = map(int,file.name.split('-')[1:4])
+            shown = h*3600+m*60+s
+            mm,ss = map(int,caption.split(':'))
+            article += f'![]({file.relative_to(stage)})\n*{caption} 测试（1080P）*\n'
+            results.append(dict(frame=frame, source=t, index=float(stamp),
+                                error=round(abs(float(stamp)-t),6), final=bits[-1],
+                                display_ok=shown==mm*60+ss==int(t),
+                                raw_error=round(abs(float(value)-t),6)))
+        note = stage/'index.md'
+        note.write_text(article)
+        report = json.loads(run(sys.executable,S/'check-notes.py',note,'--work',w,
+                                '--min-img','1','--max-img','20','--min-width','208','--json'))
+        assert report['ok'] and not report['warns'], report
+        return results
+
+
+class SourceTime(unittest.TestCase):
+    def test_baseline(self):
+        results = audit()
+        self.assertEqual(len(results),20)
+        self.assertAlmostEqual(results[0]['error'],1.9)
+        self.assertFalse(any(r['final'] for r in results))
+
+
+if __name__ == '__main__':
+    try:
+        report = audit()
+        print(json.dumps(report,indent=2))
+        sys.exit(int(len(report)!=20 or not any(r['final'] for r in report)
+                     or any(r['error']>.1 or not r['display_ok'] for r in report)))
+    except (FileNotFoundError,ImportError) as e:
+        print('MISSING',e,file=sys.stderr)
+        sys.exit(2)
