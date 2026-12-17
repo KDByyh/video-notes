@@ -30,11 +30,14 @@ def write(path, data):
 
 
 def init(w):
+    task_id = os.environ.get('VIDEO_NOTES_TASK_ID') or uuid.uuid4().hex
+    if not task_id.replace('-', '').isalnum():
+        raise ValueError('非法任务 ID')
     if w.exists():
         raise ValueError("请使用新 WORK 目录")
     w.mkdir(mode=0o700, parents=True)
     (w/'readlog.txt').touch(exist_ok=False)
-    write(w/'.task.json', dict(id=uuid.uuid4().hex, root=str(w), inode=identity(w)))
+    write(w/'.task.json', dict(id=task_id, root=str(w), inode=identity(w)))
 
 
 def read(w, name='.task.json'):

@@ -1,12 +1,12 @@
 ---
 name: video-notes
-description: 把视频链接（B 站或 yt-dlp 支持的站点）转成带高清关键截图的 Markdown 总结，并清掉下载的音视频。用于「总结这个视频」「视频要点」「这条视频讲了什么」「看看这个 BV 号」「视频笔记」「视频转文字总结」等请求；用户只丢链接、或要求把视频变成文档时也要用它。
+description: 把视频链接（B 站或 yt-dlp 支持的站点）转成带高清关键截图的 Markdown 总结，并按清单清理临时文件。用于「总结这个视频」「视频要点」「这条视频讲了什么」「看看这个 BV 号」「视频笔记」「视频转文字总结」等请求；用户只丢链接、或要求把视频变成文档时也要用它。
 whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时间轴或笔记；或要求把视频内容落成 md 文件。
 ---
 
 # 视频转笔记
 
-产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，本地不留音视频。
+产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，仅按登记清理临时文件。
 
 > 与别人的 `video-note` skill 共存时：本 skill 只做「总结 / 要点 / 时间轴 / 视频转文字」，
 > 不产出逐段全覆盖的长笔记；需要那种请用 `video-note`。
@@ -36,8 +36,12 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 python <skill>/scripts/queue.py list            # 只看 pending（默认）
 python <skill>/scripts/queue.py list --all      # 全部历史
 python <skill>/scripts/queue.py add "URL" --title "标题"   # 没有浏览器按钮时手动入队
-python <skill>/scripts/queue.py done 15 --out "视频总结/xxx"
-python <skill>/scripts/queue.py fail 15 --note "缺 yt-dlp"
+VIDEO_NOTES_TASK_ID=$(python3 <skill>/scripts/queue.py claim 15) || exit 1
+export VIDEO_NOTES_TASK_ID  # 仅当前任务，创建 WORK 前设置
+# 完成发布或确认失败后，二选一
+python3 <skill>/scripts/queue.py done "$VIDEO_NOTES_TASK_ID" --out "视频总结/xxx"
+# python3 <skill>/scripts/queue.py fail "$VIDEO_NOTES_TASK_ID" --note "缺 yt-dlp"
+unset VIDEO_NOTES_TASK_ID
 python <skill>/scripts/queue.py rm --match 关键词 --dry-run   # 先看要删哪些
 python <skill>/scripts/queue.py rm --match 关键词             # 批量删（自动备份 queue.jsonl）
 ```
@@ -264,3 +268,5 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 
 ### 发布与恢复
 检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。只有 PUBLISHED 或 REUSED 后才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。
+
+投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。

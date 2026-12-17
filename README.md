@@ -254,8 +254,12 @@ python scripts/queue.py path                       # 打印队列绝对路径（
 python scripts/queue.py list                       # 只看 pending
 python scripts/queue.py list --all --json          # 全部历史，机器可读
 python scripts/queue.py add "https://www.bilibili.com/video/BVxxxx" --title "标题"   # 没有按钮时手动入队
-python scripts/queue.py done 15 --out "视频总结/xxx"  # 做完标记（行号或 id）
-python scripts/queue.py fail 15 --note "缺 yt-dlp"    # 跑不动就写明原因，别留 pending
+VIDEO_NOTES_TASK_ID=$(python3 scripts/queue.py claim 15) || exit 1
+export VIDEO_NOTES_TASK_ID  # 仅当前任务，创建 WORK 前设置
+# 完成发布或确认失败后，二选一
+python3 scripts/queue.py done "$VIDEO_NOTES_TASK_ID" --out "视频总结/xxx"
+# python3 scripts/queue.py fail "$VIDEO_NOTES_TASK_ID" --note "缺 yt-dlp"
+unset VIDEO_NOTES_TASK_ID
 python scripts/queue.py rm --match 数维杯 --dry-run    # 按标题/URL 子串批量删，先试跑
 python scripts/queue.py rm --match 数维杯              # 真删，自动备份 queue.jsonl
 ```
@@ -378,3 +382,5 @@ MIT
 
 ### 任务计划
 在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。
+
+投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。

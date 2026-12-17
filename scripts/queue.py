@@ -31,6 +31,7 @@ import os
 import sys
 import time
 import uuid
+import queue_store as store
 from pathlib import Path
 
 DEFAULT_DIR = Path.home() / ".dsh" / "video-notes-hook"
@@ -66,29 +67,11 @@ def load() -> list[dict]:
     if not path.exists():
         print(f"队列文件不存在：{path}", file=sys.stderr)
         sys.exit(2)
-    rows: list[dict] = []
-    with open(path, encoding="utf-8") as f:
-        for lineno, line in enumerate(f, 1):
-            if not line.strip():
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError as exc:
-                print(f"第 {lineno} 行不是合法 JSON，已跳过：{exc}", file=sys.stderr)
-                continue
-            rec["_line"] = lineno
-            rows.append(rec)
-    return rows
+    return store.read_rows(path)
 
 
-def save(rows: list[dict]) -> None:
-    path = queue_path()
-    tmp = path.with_suffix(".jsonl.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        for rec in rows:
-            clean = {k: v for k, v in rec.items() if not k.startswith("_")}
-            f.write(json.dumps(clean, ensure_ascii=False) + "\n")
-    os.replace(tmp, path)
+def save(rows):
+    store.replace(queue_path(), rows)
 
 
 def resolve(rows: list[dict], key: str) -> dict:
@@ -133,22 +116,39 @@ def cmd_list(args: argparse.Namespace) -> None:
 
 
 def cmd_add(args: argparse.Namespace) -> None:
-    ensure_queue()
     record = {
-        "id": uuid.uuid4().hex[:8],
+        "id": store.new_id(),
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "url": args.url,
         "title": (args.title or "").strip()[:200],
         "status": "pending",
     }
-    with open(queue_path(), "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    store.enqueue(queue_path(),record)
     print(f"已入队 {record['id']}  {args.url}")
+
+
+def cmd_claim(args):
+    rows = load()
+    rec = resolve(rows,args.key)
+    if rec['status'] != 'pending':
+        sys.exit('已被认领或已处理')
+    if not rec.get('id') or rec['id'].isdigit():
+        rec['id'] = store.new_id()
+    rec.update(status='processing', task_id=rec['id'])
+    save(rows)
+    print(rec['id'])
+
+
+def update_target(rows, key):
+    rec = resolve(rows,key)
+    if rec.get('task_id') and key != rec['id']:
+        sys.exit('认领后请使用稳定 ID')
+    return rec
 
 
 def cmd_done(args: argparse.Namespace) -> None:
     rows = load()
-    rec = resolve(rows, args.key)
+    rec = update_target(rows, args.key)
     from publish import verify
     try:
         verify(args.out, rec["url"], rec.get("task_id"))
@@ -164,7 +164,9 @@ def cmd_done(args: argparse.Namespace) -> None:
 
 def cmd_fail(args: argparse.Namespace) -> None:
     rows = load()
-    rec = resolve(rows, args.key)
+    rec = update_target(rows, args.key)
+    if rec["status"] == "done":
+        sys.exit("已完成")
     rec["status"] = "fail"
     rec["note"] = args.note
     rec["done_ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -195,7 +197,7 @@ def cmd_rm(args: argparse.Namespace) -> None:
     drop = {rec["_line"] for rec in targets}
     keep = [r for r in rows if r["_line"] not in drop]
     src = queue_path()
-    backup = src.parent / (src.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S"))
+    backup = src.parent / (src.name + ".bak-" + time.strftime("%Y%m%d-%H%M%S") + uuid.uuid4().hex)
     shutil.copy2(src, backup)
     save(keep)
     print(f"已删除 {len(targets)} 条，剩余 {len(keep)} 条；备份 {backup}")
@@ -206,7 +208,7 @@ def cmd_migrate(_args) -> None:
     changed = 0
     for rec in rows:
         if not rec.get("id"):
-            rec["id"] = uuid.uuid4().hex[:8]
+            rec["id"] = store.new_id()
             changed += 1
     if changed:
         save(rows)
@@ -229,6 +231,10 @@ def main() -> None:
     p_add.add_argument("--title", default="")
     p_add.set_defaults(func=cmd_add)
 
+    claim = sub.add_parser("claim", help="认领 pending 并打印稳定 ID")
+    claim.add_argument("key")
+    claim.set_defaults(func=cmd_claim)
+
     p_done = sub.add_parser("done", help="标记完成并记录产物目录")
     p_done.add_argument("key", help="行号或 id")
     p_done.add_argument("--out", required=True, help="产物目录")
@@ -248,7 +254,14 @@ def main() -> None:
     p_rm.set_defaults(func=cmd_rm)
 
     args = parser.parse_args()
-    args.func(args)
+    try:
+        if args.cmd == "add":
+            args.func(args)  # enqueue owns its lock
+        else:
+            with store.locked(queue_path()):
+                args.func(args)
+    except (OSError, ValueError) as err:
+        sys.exit(str(err))
 
 
 if __name__ == "__main__":

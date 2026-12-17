@@ -1,0 +1,71 @@
+import json
+import subprocess
+import sys
+import unittest
+from test_publish import Publication
+
+
+class Queue(unittest.TestCase):
+    setUp = Publication.setUp
+    tearDown = Publication.tearDown
+    snapshot = Publication.snapshot
+    cmd = Publication.cmd
+    prepare = Publication.prepare
+
+    def start(self,*args):
+        from test_files import S
+        return subprocess.Popen([sys.executable,S/'queue.py',*args],env=self.env,
+                                text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+
+    def test_contention(self):
+        for url in ['before','test','untouched']:
+            self.cmd('queue.py','add',url)
+        processes = [self.start('claim','2') for _ in range(2)]
+        key = ''.join(p.communicate()[0] for p in processes).strip()
+        self.assertEqual(sorted(p.returncode for p in processes),[0,1])
+        self.env['VIDEO_NOTES_TASK_ID'] = key
+        note = self.prepare('index.md')
+        self.cmd('assemble-notes.sh','work',note.parent)
+        self.cmd('queue.py','rm','1')
+        processes = [self.start('done',key,'--out',self.root/'out')]
+        processes.extend(self.start('add',f'extra{i}') for i in range(8))
+        for p in processes:
+            _,err=p.communicate()
+            self.assertEqual(p.returncode,0,err)
+        rows=json.loads(self.cmd('queue.py','list','--all','--json'))
+        self.assertEqual(rows[0]['id'],key)
+        self.assertEqual(rows[0]['status'],'done')
+        self.assertEqual([r['status'] for r in rows[1:]],['pending']*9)
+        self.assertEqual({r['url'] for r in rows[1:]},{'untouched',*(f'extra{i}' for i in range(8))})
+
+    def test_corruption(self):
+        self.cmd('queue.py','add','test')
+        path=self.root/'queue/queue.jsonl'
+        with path.open('ab') as f:
+            f.write(b'{')
+        before=path.read_bytes()
+        p=self.start('migrate')
+        self.assertIn('第 2 行',p.communicate()[1])
+        self.assertEqual(p.returncode,1)
+        self.assertEqual(path.read_bytes(),before)
+
+    def test_hook(self):
+        from test_files import S
+        subprocess.run([sys.executable,'-c',"""
+import io
+import hook_server as h
+h.ensure_data_dir()
+req = object.__new__(h.Handler)
+req.path = '/hook'
+body = b'{"url":"https://example.org/video"}'
+req.headers = {'X-Token':h.token(), 'Content-Length':str(len(body))}
+req.rfile = io.BytesIO(body)
+results = []
+req._json = lambda code,data: results.append(code)
+req.do_POST()
+assert results == [200]
+"""],cwd=S.parent/'webhook',env=self.env,check=True,capture_output=True)
+        rows=json.loads(self.cmd('queue.py','list','--json'))
+        self.assertEqual(rows[0]['status'],'pending')
+
+del Publication

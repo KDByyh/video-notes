@@ -17,10 +17,12 @@ import json
 import os
 import sys
 import time
-import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, "..", "scripts"))
+import queue_store as store
+
 DATA = os.environ.get("VIDEO_NOTES_QUEUE_DIR") or os.path.join(
     os.path.expanduser("~"), ".dsh", "video-notes-hook"
 )
@@ -137,15 +139,18 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         record = {
-            "id": uuid.uuid4().hex[:8],
+            "id": store.new_id(),
             "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "url": url,
             "title": title,
             "status": "pending",
         }
         ensure_data_dir()
-        with open(QUEUE, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        try:
+            store.enqueue(QUEUE, record)
+        except (OSError, ValueError) as err:
+            self._json(500, {"ok": False, "error": str(err)})
+            return
         log(f"queued {record['id']} {url}")
         self._json(200, {"ok": True, "queued": record})
 
@@ -159,8 +164,9 @@ def main() -> None:
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
     ensure_data_dir()
-    if not os.path.exists(QUEUE):
-        open(QUEUE, "a", encoding="utf-8").close()
+    with store.locked(QUEUE):
+        if not os.path.exists(QUEUE):
+            open(QUEUE, "a", encoding="utf-8").close()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     except OSError as exc:

@@ -241,3 +241,7 @@ bash scripts/selftest.sh      # SELFTEST PASS（4/4）
 ### 2026-12-17 A4
 - assemble-notes.sh WORK STAGE 检查正文和附件，通过后写 publication.json 并原子发布。done 必须提供匹配来源与哈希的成品目录。
 - 回归两种正文缺图、坏代码、发布后重试、手改保护、队列缺产物及来源冲突。
+
+### 2026-12-17 A5
+- webhook 与 CLI 共用跨进程锁，锁内重读、同目录临时文件原子替换。claim 返回稳定 ID，创建 WORK 前传入 VIDEO_NOTES_TASK_ID。
+- 验证双进程争抢、删除前序行后按 ID 完成、并发追加 8 条、损坏行拒写及模拟 webhook 投递。
