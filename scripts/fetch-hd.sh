@@ -48,10 +48,10 @@ task record "$OUT" "$SRC" download "${KEEP_VIDEO:-0}"
 echo "[2/5] 分辨率自检"
 read -r VW VH < <(ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height -of csv=p=0 "$SRC" | tr ',' ' ')
-DUR=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$SRC")
+DUR=$("$PY" "$HERE/frame_clock.py" duration "$SRC")
 echo "      源 ${VW}x${VH}，时长 ${DUR%.*}s"
 [ -n "${VW:-}" ] || die 4 "读不到视频流（可能只有音频或文件损坏）"
-awk -v d="${DUR:-0}" 'BEGIN{exit !(d>3)}' || die 4 "视频时长 ${DUR:-0}s 异常，先确认下到的是正片"
+awk -v d="${DUR:-0}" 'BEGIN{exit !(d>0)}' || die 4 "视频时长 ${DUR:-0}s 异常，先确认下到的是正片"
 if [ "${VW:-0}" -lt 1280 ]; then
   if [ "${ALLOW_LOWRES:-0}" = "1" ]; then
     echo "      ⚠ 源宽度 ${VW} < 1280，已按 ALLOW_LOWRES=1 继续（小字可能认不出）" >&2
@@ -67,7 +67,7 @@ fi
 # PYTHONIOENCODING 必须设，否则 Windows 上 yt-dlp 会把中文标题按 GBK 吐出来变乱码
 TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --ignore-config --no-playlist --skip-download --no-warnings \
   --print "%(title)s" -- "$URL" 2>/dev/null || true)
-"$PY" - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
+"$PY" - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" "$DUR" <<'PY'
 import datetime, json, subprocess, sys
 out, url, src, title, mode, width = sys.argv[1:7]
 
@@ -84,8 +84,7 @@ info = {
                     "-of", "csv=p=0", src]),
     "height": probe(["-select_streams", "v:0", "-show_entries", "stream=height",
                      "-of", "csv=p=0", src]),
-    "duration": probe(["-show_entries", "format=duration",
-                       "-of", "default=nw=1:nk=1", src]),
+    "duration": sys.argv[7],
     "frame_width": width,
     "mode": mode,
     "fetched_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -96,11 +95,7 @@ print(f"      source.json: {info['bvid'] or 'n/a'} · {info['width']}x{info['hei
 PY
 
 echo "[3/5] 抽帧（mode=$MODE width=$WIDTH max=$MAXF）"
-# EVERY=auto 时按「时长 / 上限帧数」自动定间隔，保证一次就铺满全片、不会因帧数打满被截断
-if [ "$MODE" != "scene" ] && { [ "$EVERY" = "auto" ] || [ -z "$EVERY" ]; }; then
-  EVERY=$(awk -v d="${DUR:-0}" -v m="$MAXF" 'BEGIN{ if (m<1) m=48; if (d<1) {print 20} else {v=int(d/m); if (v<1) v=1; print v} }')
-  echo "      自动间隔 ${EVERY}s（时长 ${DUR%.*}s / 上限 ${MAXF} 帧）"
-fi
+[[ "$MAXF" =~ ^[1-9][0-9]*$ ]] || die 2 "MAXF 必须是正整数"
 if [ "$MODE" = "scene" ]; then
   # 纯 scene 检测对录屏太稀疏（静止画面无变化点，报告页可能整个漏掉）。
   # 用「场景变化 或 每 GAP 秒保底一帧」的合并表达式。
@@ -111,9 +106,9 @@ if [ "$MODE" = "scene" ]; then
   STEP=$(( FR * GAP ))
   echo "      帧率 ${FR}fps，保底间隔 ${GAP}s（每 ${STEP} 帧一帧）"
   ffmpeg -hide_banner -loglevel info -n -i "$SRC" \
-    -vf "select='gt(scene,0.15)+not(mod(n,${STEP}))',showinfo,scale=${WIDTH}:-2" \
+    -vf "setpts=PTS-STARTPTS,select='gt(scene,0.15)+not(mod(n,${STEP}))',showinfo,scale=${WIDTH}:-2" \
     -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
-  grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
+  "$PY" "$HERE/frame_clock.py" showinfo.log > frame_times.txt
 elif [ "$MODE" = "stable" ]; then
   # 稳定帧模式：scene 找版面变化 → 在变化点之后 SETTLE 秒取帧 → 再对比相邻两帧确认已定格。
   # 数学板书、公式推导、代码演示必须用这个模式（interval 抽到的是写一半的中间态）。
@@ -126,11 +121,19 @@ elif [ "$MODE" = "stable" ]; then
     --stable-diff "${STABLE_DIFF:-2.0}" 2>&1 | sed 's/^/      /'
 
 else
-  # showinfo 让每帧的真实 pts_time 落到 frame_times.txt，索引不再靠 (i-1)*EVERY 反推
-  ffmpeg -hide_banner -loglevel info -n -i "$SRC" \
-    -vf "fps=1/${EVERY},scale=${WIDTH}:-2,showinfo" \
-    -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
-  grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
+  # Pick one decoded frame per bin, without changing the decoder clock.
+  if [[ "$EVERY" == auto ]]; then
+    EVERY=$(awk -v d="$DUR" -v m="$MAXF" 'BEGIN{printf "%.12f", (d<m?1:d/m)}')
+    TARGET="(selected_n+0.5)*$EVERY"
+    if awk -v d="$DUR" 'BEGIN{exit !(d<1)}'; then TARGET=0; fi
+  else
+    [[ "$EVERY" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v n="$EVERY" 'BEGIN{exit !(n>0)}' || die 2 "间隔须为正数"
+    TARGET="selected_n*$EVERY"
+  fi
+  ffmpeg -hide_banner -loglevel info -n -i "$SRC" -map 0:v:0 \
+    -vf "setpts=PTS-STARTPTS,select='gte(t+0.000000001,$TARGET)',showinfo,scale=$WIDTH:-2" \
+    -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
+  "$PY" "$HERE/frame_clock.py" showinfo.log > frame_times.txt
 fi
 
 echo "[4/5] 生成索引"
@@ -154,7 +157,7 @@ for f in frames/f_*.jpg; do
   t=$(sed -n "${i}p" frame_times.txt)
   [[ -n "$t" ]] || die 4 "缺失时间戳"
   mm=$(( ${t%.*} / 60 )); ss=$(( ${t%.*} % 60 ))
-  printf '%s\t%02d:%02d\t%s\n' "$(basename "$f")" "$mm" "$ss" "$(printf '%.1f' "$t")" \
+  printf '%s\t%02d:%02d\t%s\n' "$(basename "$f")" "$mm" "$ss" "$t" \
     >> frames_index.txt
 done
 

@@ -4,7 +4,7 @@ import json
 
 PRESETS = {
     'talk': ('auto', 1280, 'interval', 48),
-    'screen': ('15', 1920, 'scene', 64),
+    'screen': ('auto', 1920, 'interval', 64),
     'board': ('auto', 1920, 'interval', 72),
     'math-code': ('auto', 1920, 'stable', 150),
 }

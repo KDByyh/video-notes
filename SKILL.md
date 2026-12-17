@@ -67,7 +67,7 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 
 | 类型 | 判断特征 | 模板 | 抽帧 |
 | --- | --- | --- | --- |
-| 教学 / how-to | 有操作步骤、软件界面、命令 | `summary-template-tutorial.md` | `interval` 或 `scene` |
+| 教学 / how-to | 有操作步骤、软件界面、命令 | `summary-template-tutorial.md` | `interval` |
 | 科普 / explainer | 讲机制、讲原理、给数据 | `summary-template-explainer.md` | `interval` |
 | 观点 / 评论 | 有明确主张，靠论证说服你 | `summary-template-opinion.md` | `interval` |
 | 访谈 / 播客 | 多人在说话，观点分散 | `summary-template-interview.md` | `interval` |
@@ -105,7 +105,7 @@ python <skill>/scripts/transcribe.py INPUT.m4a --out WORK --lang zh
 bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 ```
 
-- `EVERY=auto` 时脚本按 `时长/MAXF` 自动定间隔，**一次就铺满全片**。
+- `EVERY=auto` 时脚本按全片分段，在各段中点附近选择解码原帧，**一次就铺满全片**。
 - 档位见 `references/presets.md`：口播 talk / 录屏 screen / 板书 board。
 - 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，按登记清理下载副本，KEEP_VIDEO=1 可保留。
 - **长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。

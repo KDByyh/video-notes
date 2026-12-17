@@ -23,44 +23,33 @@ import task
 import tempfile
 import atexit
 import signal
-import re
+from frame_clock import duration, times as ticks
 import subprocess
 import sys
 from pathlib import Path
-
-PTS = re.compile(r"pts_time:([0-9.]+)")
-
-
-def ffprobe_duration(src: Path) -> float:
-    out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=nw=1:nk=1", str(src)],
-        capture_output=True, text=True).stdout.strip()
-    try:
-        return float(out)
-    except ValueError:
-        return 0.0
-
 
 def scene_candidates(src: Path, threshold: float) -> list[float]:
     """跑一遍 scene 检测，返回版面变化的时刻（含 0）。"""
     p = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "info", "-i", str(src),
-         "-vf", f"select='gt(scene,{threshold})',showinfo", "-vsync", "vfr",
+         "-vf", f"setpts=PTS-STARTPTS,select='gt(scene,{threshold})',showinfo", "-vsync", "vfr",
          "-f", "null", "-"],
         capture_output=True, text=True)
     p.check_returncode()
-    times = [float(t) for t in PTS.findall(p.stderr)]
+    times = [float(t) for t in ticks(p.stderr.splitlines())]
     return [0.0] + times
 
 
-def grab(src: Path, t: float, width: int, out: Path) -> bool:
+def grab(src: Path, t: float, width: int, out: Path) -> float | None:
     p = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{max(t, 0):.3f}",
-         "-i", str(src), "-frames:v", "1", "-vf", f"scale={width}:-2", "-q:v", "2",
+        ["ffmpeg", "-hide_banner", "-loglevel", "info", "-y", "-ss", f"{max(t, 0):.3f}",
+         "-i", str(src), "-frames:v", "1", "-vf", f"showinfo,scale={width}:-2", "-q:v", "2",
          str(out)],
         capture_output=True, text=True)
-    return p.returncode == 0 and out.exists()
+    stamp = next(ticks(p.stderr.splitlines()), None)
+    if p.returncode or stamp is None or not out.exists():
+        return None
+    return float(f"{max(t, 0):.3f}") + float(stamp)
 
 
 def diff(a: Path, b: Path) -> float:
@@ -99,7 +88,7 @@ def main() -> int:
     if not a.outdir.exists():
         task.init(a.outdir)
     task.read(a.outdir)
-    dur = ffprobe_duration(a.src)
+    dur = duration(a.src)
     frames = a.outdir / "frames"
     frames.mkdir()
     probe = Path(tempfile.mkdtemp(dir=a.outdir))
@@ -129,15 +118,16 @@ def main() -> int:
             t = c + a.settle + attempt
             if dur and t > dur - 0.5:
                 t = max(dur - 0.5, 0)
-            if not grab(a.src, t, a.width, tmp_a):
+            actual = grab(a.src, t, a.width, tmp_a)
+            if actual is None:
                 continue
-            if not grab(a.src, min(t + 1.0, (dur - 0.4) if dur else t + 1.0), a.width, tmp_b):
+            if grab(a.src, min(t + 1.0, (dur - 0.4) if dur else t + 1.0), a.width, tmp_b) is None:
                 continue
             d = diff(tmp_a, tmp_b)
             if d <= a.stable_diff:
-                picked = t
+                picked = actual
                 break
-        if picked is None:
+        if picked is None or (times and picked <= times[-1]):
             unstable += 1
             continue
         dst = frames / f"f_{len(times) + 1:05d}.jpg"
@@ -146,7 +136,7 @@ def main() -> int:
         times.append(picked)
 
     with (a.outdir / "frame_times.txt").open("x") as f:
-        f.writelines(f"{t:.3f}\n" for t in times)
+        f.writelines(f"{t:.9f}\n" for t in times)
     for p in (tmp_a, tmp_b):
         if p.exists():
             task.record(a.outdir, p, "probe", False)

@@ -62,7 +62,7 @@ class Files(unittest.TestCase):
         self.env['PATH'] = str(self.root)+':'+self.env['PATH']
         for name, body in {
             'yt-dlp':'if [[ "$*" == *skip-download* ]]; then echo 中文; else touch video.mp4; echo video.mp4; fi',
-            'ffprobe':'if [[ "$*" == *width,height* ]]; then echo "$W,720"; else echo 90; fi',
+            'ffprobe':'if [[ "$*" == *width,height* ]]; then echo "$W,720"; else echo \'{"streams":[{"duration":"90"}]}\'; fi',
             'ffmpeg':'kill -TERM "$PPID"; exit 1',
         }.items():
             p = self.root/name

@@ -29,7 +29,7 @@ def audit(rate='10', duration=90, offset=0, mode='interval'):
         count = int(duration*fps)
         frames = bytearray()
         for n in range(count):
-            bits = [n >> b & 1 for b in range(12)] + [int(n/fps >= 85)]
+            bits = [(0 if mode=='stable' else n) >> b & 1 for b in range(12)] + [int(n/fps >= 85)]
             frames.extend(b''.join(bytes([230 if bit else 16])*16 for bit in bits)*64)
         subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','gray',
                         '-s','208x64','-r',rate,'-i','-','-c:v','ffv1',
@@ -66,7 +66,7 @@ fi
             with Image.open(file) as im:
                 bits = [int(im.convert('L').getpixel((16*b+8,32))>128) for b in range(13)]
             frame = sum(bit<<b for b,bit in enumerate(bits[:12]))
-            t = times[frame]
+            t = times[frame] if mode!='stable' else 3.0
             h,m,s = map(int,file.name.split('-')[1:4])
             shown = h*3600+m*60+s
             mm,ss = map(int,caption.split(':'))
@@ -84,11 +84,21 @@ fi
 
 
 class SourceTime(unittest.TestCase):
-    def test_baseline(self):
-        results = audit()
-        self.assertEqual(len(results),20)
-        self.assertAlmostEqual(results[0]['error'],1.9)
-        self.assertFalse(any(r['final'] for r in results))
+    def test_intervals(self):
+        for rate,duration,offset in [('10',90,0),('10',6,0),('30000/1001',9,0),('10',9,7)]:
+            with self.subTest(rate=rate,duration=duration,offset=offset):
+                rows = audit(rate,duration,offset)
+                self.assertEqual(len(rows),min(20,duration))
+                for row in rows:
+                    self.assertTrue(row['display_ok'],row)
+                    self.assertLessEqual(max(row['error'],row['raw_error']),.00001,row)
+                if duration==90:
+                    self.assertTrue(rows[-1]['final'])
+
+    def test_static(self):
+        rows = audit('10',8,0,'stable')
+        self.assertEqual(len(rows),1)
+        self.assertAlmostEqual(rows[0]['index'],3)
 
 
 if __name__ == '__main__':
