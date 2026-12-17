@@ -231,3 +231,6 @@ bash scripts/selftest.sh      # SELFTEST PASS（4/4）
 ### 2026-12-17 A1
 - fetch 仅创建新 WORK。用 task.py stage WORK DEST 创建暂存目录，选图和补图仅写 STAGE。清理按任务身份、文件元数据和保留标记执行。
 - python3 -m unittest discover tests 覆盖原件哈希、冲突、链接、低清、中断、手改与保留。
+
+### 2026-12-17 A2
+- 统一解释器，严格区分检查未执行与内容错误，完整解码 JPEG，稳定性比较失败停止。离线测试覆盖缺解释器、ffmpeg、Node、YAML、坏图、语法错误及图注错位。

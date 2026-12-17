@@ -3,3 +3,4 @@ faster-whisper>=1.0.0
 
 # 有 NVIDIA 显卡时再装下面三个，才能走 CUDA：
 #   pip install -r requirements-cuda.txt
+Pillow>=9

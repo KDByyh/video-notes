@@ -49,6 +49,7 @@ def scene_candidates(src: Path, threshold: float) -> list[float]:
          "-vf", f"select='gt(scene,{threshold})',showinfo", "-vsync", "vfr",
          "-f", "null", "-"],
         capture_output=True, text=True)
+    p.check_returncode()
     times = [float(t) for t in PTS.findall(p.stderr)]
     return [0.0] + times
 
@@ -93,6 +94,7 @@ def main() -> int:
     ap.add_argument("--keep-video", action="store_true")
     a = ap.parse_args()
 
+    from PIL import Image  # stable 必需，写入前检查
     a.outdir = task.safe(a.outdir)
     if not a.outdir.exists():
         task.init(a.outdir)
@@ -130,12 +132,8 @@ def main() -> int:
             if not grab(a.src, t, a.width, tmp_a):
                 continue
             if not grab(a.src, min(t + 1.0, (dur - 0.4) if dur else t + 1.0), a.width, tmp_b):
-                picked = t
-                break
-            try:
-                d = diff(tmp_a, tmp_b)
-            except Exception:  # noqa: BLE001  读图失败就当稳定
-                d = 0.0
+                continue
+            d = diff(tmp_a, tmp_b)
             if d <= a.stable_diff:
                 picked = t
                 break

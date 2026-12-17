@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # refetch.sh WORK STAGE NOTE.md [--min-width N] [--dry-run]
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/runtime.sh"
 set -euo pipefail
 
-# Windows 上 python3 往管道里写中文会按 GBK 编码，bash 拿到的就是乱码文件名
+# Windows 上 "$PY" 往管道里写中文会按 GBK 编码，bash 拿到的就是乱码文件名
 export PYTHONIOENCODING=utf-8
 
 WORK="${1:?用法: refetch.sh WORK DEST_DIR NOTE.md [--min-width N] [--dry-run]}"
@@ -21,16 +22,16 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-python3 "$HERE/task.py" check "$WORK" "$DEST"
+"$PY" "$HERE/task.py" check "$WORK" "$DEST"
 SRC_JSON="$WORK/source.json"
 [ -f "$SRC_JSON" ] || { echo "[refetch] 没有 $SRC_JSON，无法回取（源视频已删且没留来源）" >&2; exit 3; }
 
-URL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('url',''))" "$SRC_JSON")
+URL=$("$PY" -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('url',''))" "$SRC_JSON")
 [ -n "$URL" ] || { echo "[refetch] source.json 里没有 url" >&2; exit 3; }
 echo "[refetch] 来源：$URL"
 
 # 缺哪些图：笔记里引用、磁盘上没有
-MISSING=$(python3 - "$NOTE" "$DEST" <<'PY'
+MISSING=$("$PY" - "$NOTE" "$DEST" <<'PY'
 import re, sys
 from pathlib import Path
 note, dest = Path(sys.argv[1]), Path(sys.argv[2])
@@ -50,8 +51,8 @@ fi
 if [ "$DRY" != 1 ]; then
   CACHE=$(mktemp -d "$WORK/refetch.XXXXXXXX")
   VIDEO=$(yt-dlp --ignore-config --no-overwrites --no-playlist --print after_move:filepath -f "bv*[height<=720]/b" -o "$CACHE/video.%(ext)s" -- "$URL")
-  python3 "$HERE/task.py" record "$WORK" "$VIDEO" download 0
-  trap 'python3 "$HERE/task.py" cleanup "$WORK"' EXIT
+  "$PY" "$HERE/task.py" record "$WORK" "$VIDEO" download 0
+  trap '"$PY" "$HERE/task.py" cleanup "$WORK"' EXIT
   trap 'exit 130' INT TERM HUP
 fi
 

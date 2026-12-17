@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import struct
 import sys
 from pathlib import Path
 
@@ -26,27 +25,13 @@ OLD_NAME = re.compile(r"^images/\d{2}-.+\.jpg$")
 
 
 def jpeg_size(p: Path):
-    """无 Pillow 也能读 JPEG 宽高；不是 JPEG 返回 None。"""
-    with p.open("rb") as f:
-        if f.read(2) != b"\xff\xd8":
-            return None
-        while True:
-            b = f.read(1)
-            if not b:
-                return None
-            if b != b"\xff":
-                continue
-            m = f.read(1)
-            while m == b"\xff":
-                m = f.read(1)
-            if not m:
-                return None
-            if m[0] in (0xC0, 0xC1, 0xC2):
-                f.read(3)
-                h, w = struct.unpack(">HH", f.read(4))
-                return w, h
-            ln = struct.unpack(">H", f.read(2))[0]
-            f.seek(ln - 2, 1)
+    from PIL import Image
+    try:
+        with Image.open(p) as image:
+            image.load()
+            return image.size if image.format == "JPEG" else None
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
 
 
 def main() -> int:
@@ -90,7 +75,9 @@ def main() -> int:
         if OLD_NAME.match(r) and not NEW_NAME.match(r):
             oldname.append(r)
         size = jpeg_size(f)
-        if size and size[0] < a.min_width:
+        if not size:
+            fails.append(f"图片无法解码或尺寸未知 {r}")
+        elif size[0] < a.min_width:
             narrow.append(f"{r} ({size[0]}x{size[1]})")
     uniq = len(set(refs))
     nums["图片引用"] = len(refs)

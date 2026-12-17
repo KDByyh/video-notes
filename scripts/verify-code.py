@@ -9,8 +9,8 @@
   python verify-code.py NOTES.md --lang python  # 只校验某一种
   python verify-code.py NOTES.md --strict       # 无法校验的语言也算失败
 
-支持: python / bash / sh / json / javascript / typescript(仅 node) / latex / yaml(可选)
-退出码: 0 = 全部通过或跳过；1 = 有失败块。
+支持: python / bash / sh / json / javascript / latex / yaml(未实现)
+退出码: 0 = 全部通过或跳过；1 = 内容错误，2 = 严格模式缺工具，3 = 异常。
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ ALIASES = {
     "py": "python", "python3": "python",
     "sh": "bash", "shell": "bash", "zsh": "bash", "console": "bash",
     "js": "javascript", "node": "javascript", "mjs": "javascript",
-    "ts": "javascript", "typescript": "javascript",
+
     "tex": "latex", "math": "latex",
     "yml": "yaml",
 }
@@ -62,8 +62,6 @@ def run(cmd, src: str, suffix: str):
         return p.returncode == 0, (p.stderr or p.stdout or "").strip()
     except FileNotFoundError:
         return None, "命令不存在"
-    except subprocess.TimeoutExpired:
-        return False, "超时"
     finally:
         Path(tmp).unlink(missing_ok=True)
 
@@ -74,7 +72,7 @@ def check_python(src: str):
         ast.parse(src)
         return True, ""
     except SyntaxError as e:
-        return False, f"第 {e.lineno} 行：{e.msg}"
+        return False, f"SyntaxError 第 {e.lineno} 行：{e.msg}"
 
 
 def check_bash(src: str):
@@ -87,7 +85,7 @@ def check_json(src: str):
         json.loads(src)
         return True, ""
     except json.JSONDecodeError as e:
-        return False, f"第 {e.lineno} 行：{e.msg}"
+        return False, f"SyntaxError 第 {e.lineno} 行：{e.msg}"
 
 
 def check_js(src: str):
@@ -98,7 +96,7 @@ def check_js(src: str):
 
 
 def check_latex(src: str):
-    """没有 TeX 环境也能查四件事：括号配对、begin/end 配对、$ 配对、常见错字。"""
+    """没有 TeX 环境也能查三件事：括号配对、begin/end 配对、$ 配对。"""
     depth, bad = 0, []
     for i, line in enumerate(src.splitlines(), 1):
         j = 0
@@ -118,13 +116,17 @@ def check_latex(src: str):
     if depth:
         bad.append(f"花括号不配对（缺 {depth} 个 '}}'）")
 
-    begins = re.findall(r"\\begin\{([^}]+)\}", src)
-    ends = re.findall(r"\\end\{([^}]+)\}", src)
-    if begins != ends:
-        bad.append(f"环境不配对：begin={begins} end={ends}")
+    stack = []
+    for op, env in re.findall(r"\\(begin|end)\{([^}]+)\}", src):
+        if op == "begin":
+            stack.append(env)
+        elif not stack or stack.pop() != env:
+            bad.append(f"环境不配对 {env}")
+    if stack:
+        bad.append(f"未关闭环境 {stack}")
 
     for line_no, line in enumerate(src.splitlines(), 1):
-        if line.count("$") % 2:
+        if len(re.findall(r"(?<!\\)\$", line)) % 2:
             bad.append(f"第 {line_no} 行：$ 个数是奇数")
     return (not bad), "; ".join(bad)
 
@@ -150,43 +152,37 @@ def main() -> int:
     text = a.markdown.read_text(encoding="utf-8", errors="replace")
     items = blocks(text)
     if not items:
-        print("没有找到代码块")
+        print("N/A 没有找到代码块")
         return 0
 
-    fails = passes = skips = 0
-    print(f"{'行':>6}  {'语言':<12} {'结果':<6} 说明")
+    status = 0
+    count = 0
     for lang, line, code in items:
         key = ALIASES.get(lang, lang)
         if a.lang and key != ALIASES.get(a.lang.lower(), a.lang.lower()):
             continue
-        if not code.strip():
+        if not code.strip() or key in ("text", "plaintext"):
             continue
-        checker = CHECKERS.get(key)
-        if not checker:
-            skips += 1
-            if a.strict:
-                fails += 1
-                print(f"{line:>6}  {key or '(未标注)':<12} {'FAIL':<6} 该语言没有校验器")
-            elif not a.quiet:
-                print(f"{line:>6}  {key or '(未标注)':<12} {'SKIP':<6} 无校验器")
-            continue
-        fn, _ = checker
-        ok, msg = fn(code)
-        if ok is None:
-            skips += 1
-            if not a.quiet:
-                print(f"{line:>6}  {key:<12} {'SKIP':<6} {msg}")
-            continue
-        if ok:
-            passes += 1
-            if not a.quiet:
-                print(f"{line:>6}  {key:<12} {'PASS':<6}")
-        else:
-            fails += 1
-            print(f"{line:>6}  {key:<12} {'FAIL':<6} {msg}")
-
-    print(f"\n通过 {passes} / 失败 {fails} / 跳过 {skips}")
-    return 1 if fails else 0
+        count += 1
+        fn, _ = CHECKERS.get(key, (None, ""))
+        try:
+            ok, msg = fn(code) if fn else (None, "无校验器，未检查")
+            if ok is None:
+                result, rc = "MISSING", 2 if a.strict else 0
+            elif ok:
+                result, rc = "PASS", 0
+                if key == "latex":
+                    msg = "仅花括号、环境和行内 $ 配对"
+            else:
+                result, rc = "FAIL", 1
+        except Exception as err:
+            result, rc, msg = "ERROR", 3, str(err)
+        status = max(status, rc)
+        if rc or not a.quiet:
+            print(f"{line:>6}  {key or '(未标注)':<12} {result:<8} {msg}")
+    if not count:
+        print("N/A 无适用代码块")
+    return status
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-PY=${PYTHON:-python}
+source "$HERE/runtime.sh"
 # 输出重定向到文件时，Windows 上 python 默认按 GBK 编码写，grep 的中文就匹配不上
 export PYTHONIOENCODING=utf-8
 TMP=$(mktemp -d)
@@ -24,7 +24,7 @@ mkdir -p "$TMP/images"
 for i in 1 2 3; do
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=size=1920x1080:rate=1:duration=1" \
     -frames:v 1 "$TMP/images/0$i-00-00-0$i-测试$i.jpg" 2>/dev/null \
-    || { say "SKIP：缺 ffmpeg，无法造测试图"; exit 0; }
+    || { say "FAIL：缺 ffmpeg 或无法造测试图"; exit 2; }
 done
 cat > "$TMP/frames_index.txt" <<'EOF'
 # frames: width=1920 mode=interval count=3
@@ -32,6 +32,7 @@ cat > "$TMP/frames_index.txt" <<'EOF'
 f_00001.jpg	00:00	0.0
 f_00002.jpg	00:01	1.0
 f_00003.jpg	00:02	2.0
+f_00004.jpg	00:03	3.0
 EOF
 
 good="$TMP/good.md"
@@ -59,7 +60,7 @@ cat > "$good" <<'EOF'
 EOF
 
 # 1) 合格样本
-if $PY "$HERE/check-notes.py" "$good" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o1" 2>&1; then
+if "$PY" "$HERE/check-notes.py" "$good" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o1" 2>&1 && ! grep -q WARN "$TMP/o1"; then
   say "PASS 1/5 合格样本被判 PASS"
 else
   say "FAIL 1/5 合格样本被判 FAIL："; sed 's/^/    /' "$TMP/o1"; fail=1
@@ -68,7 +69,7 @@ fi
 # 2) 缺图
 bad="$TMP/bad.md"
 sed 's#images/02-00-00-02-测试2.jpg#images/02-00-00-09-不存在.jpg#' "$good" > "$bad"
-$PY "$HERE/check-notes.py" "$bad" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o2" 2>&1
+"$PY" "$HERE/check-notes.py" "$bad" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o2" 2>&1
 if [ $? -eq 1 ] && grep -q "图片缺失" "$TMP/o2"; then
   say "PASS 2/5 缺图被抓到（退出码 1）"
 else
@@ -78,8 +79,8 @@ fi
 # 3) 图注时间不在索引里 → WARN
 off="$TMP/off.md"
 sed 's#\*00:02 测试（1080P）\*#*09:59 测试（1080P）*#' "$good" > "$off"
-$PY "$HERE/check-notes.py" "$off" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o3" 2>&1
-if grep -q "图注时间不在帧索引内" "$TMP/o3"; then
+"$PY" "$HERE/check-notes.py" "$off" --work "$TMP" --min-img 3 --max-img 3 >"$TMP/o3" 2>&1
+if [ $? -eq 0 ] && grep -q "\[WARN\] 图注时间不在帧索引内" "$TMP/o3"; then
   say "PASS 3/5 图注时间错位给出 WARN"
 else
   say "FAIL 3/5 图注时间错位没提示："; sed 's/^/    /' "$TMP/o3"; fail=1
@@ -93,23 +94,24 @@ def f(:
     pass
 ```
 EOF
-if $PY "$HERE/verify-code.py" "$code" >"$TMP/o4" 2>&1; then
-  say "FAIL 4/5 坏代码块被判 PASS"; sed 's/^/    /' "$TMP/o4"; fail=1
+"$PY" "$HERE/verify-code.py" "$code" >"$TMP/o4" 2>&1
+if [ $? -eq 1 ] && grep -Eq "python +FAIL +SyntaxError" "$TMP/o4"; then
+  say "PASS 4/5 抓到 Python 语法错误"
 else
-  say "PASS 4/5 坏代码块被 verify-code 抓到"
+  cat "$TMP/o4"; fail=1
 fi
 
 # 5) 队列与工作区解耦：入队后换个目录照样读得到，done 之后不再算 pending
 qdata="$TMP/qdata"
 (
   cd "$TMP" || exit 1
-  VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" add \
+  VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" add \
     "https://www.bilibili.com/video/BV1TEST00001" --title "自检样本" >"$TMP/o5a" 2>&1
 )
-qlist=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" list 2>&1 )
-qpath=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" path 2>&1 )
-( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" done 1 --out "$TMP" >/dev/null 2>&1 )
-qafter=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" $PY "$HERE/queue.py" list 2>&1 )
+qlist=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" list 2>&1 )
+qpath=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" path 2>&1 )
+( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" done 1 --out "$TMP" >/dev/null 2>&1 )
+qafter=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" list 2>&1 )
 if printf '%s' "$qlist" | grep -q "BV1TEST00001" \
    && printf '%s' "$qpath" | grep -q "qdata" \
    && printf '%s' "$qafter" | grep -q "没有待处理"; then

@@ -11,7 +11,7 @@ set -euo pipefail
 
 # 退出码：0 正常 / 2 依赖缺失 / 3 需用户决策（低分辨率等，禁自降级）/ 4 素材不足
 die() { echo "[fetch] $2" >&2; exit "$1"; }
-for bin in yt-dlp ffmpeg ffprobe python3; do
+for bin in yt-dlp ffmpeg ffprobe; do
   command -v "$bin" >/dev/null 2>&1 || die 2 "缺少 $bin，先装上再来（见 README 依赖表）"
 done
 
@@ -21,9 +21,11 @@ EVERY="${3:-auto}"
 WIDTH="${4:-1920}"
 MODE="${5:-interval}"
 MAXF="${MAXF:-48}"
+if [[ "$MODE" == stable ]]; then "$PY" -c "from PIL import Image" || die 2 "stable 需要 Pillow"; fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-task() { python3 "$HERE/task.py" "$@"; }
+source "$HERE/runtime.sh"
+task() { "$PY" "$HERE/task.py" "$@"; }
 task init "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 cd "$OUT"
@@ -58,7 +60,7 @@ fi
 # PYTHONIOENCODING 必须设，否则 Windows 上 yt-dlp 会把中文标题按 GBK 吐出来变乱码
 TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --ignore-config --no-playlist --skip-download --no-warnings \
   --print "%(title)s" -- "$URL" 2>/dev/null || true)
-python3 - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
+"$PY" - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
 import datetime, json, subprocess, sys
 out, url, src, title, mode, width = sys.argv[1:7]
 
@@ -112,7 +114,7 @@ elif [ "$MODE" = "stable" ]; then
   SCENE_T="${SCENE_T:-0.004}"
 
   echo "      稳定帧检测（SETTLE=${SETTLE}s SCENE_T=${SCENE_T}）…"
-  python3 "$HERE/extract-stable.py" "$SRC" "$OUT" \
+  "$PY" "$HERE/extract-stable.py" "$SRC" "$OUT" \
     --width "$WIDTH" --maxf "$MAXF" --settle "$SETTLE" --scene "$SCENE_T" \
     --stable-diff "${STABLE_DIFF:-2.0}" 2>&1 | sed 's/^/      /'
 
