@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
+import task
 import sys
 from pathlib import Path
 
@@ -54,6 +54,7 @@ def main() -> int:
             print(f"{name}\t{mm:02d}:{ss:02d}")
         return 0
 
+    task.check(task.safe(a.work), task.safe(a.dest))
     imgs = a.dest / "images"
     imgs.mkdir(parents=True, exist_ok=True)
     n = 0
@@ -78,7 +79,8 @@ def main() -> int:
         h, rem = divmod(sec, 3600)
         m, s2 = divmod(rem, 60)
         dst = imgs / f"{n:02d}-{h:02d}-{m:02d}-{s2:02d}-{slug}.jpg"
-        shutil.copyfile(src, dst)
+        with dst.open("xb") as f:
+            f.write(task.safe(src).read_bytes())
         print(f"{frame} ({mm:02d}:{ss:02d}) -> {dst.relative_to(a.dest)}")
 
     # 宽度自检

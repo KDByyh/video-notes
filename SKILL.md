@@ -20,7 +20,7 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 正文 | `<标题>-视频总结.md` 或 `index.md`，按对应类型模板写 |
 | 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，四段齐才算合规 |
 | 抽帧宽度 | 默认 **1920**（能认出 UI 小字）。1280 是下限，640 会糊到无法核对文字 |
-| 清理 | 收尾必须删 `*.mp4` `*.m4a`；但 `source.json` 必须留（补图靠它） |
+| 清理 | 仅 python3 scripts/task.py cleanup WORK 按清单处理。禁止自行删除音视频或旧帧。 |
 | 自检 | 收尾跑 `check-notes.py`，**PASS 才算写完** |
 | 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张 + 裁切 ≤4 张，**总读图不超过 9 次** |
 
@@ -57,7 +57,7 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 - **有字幕** → `video_material action=material`（或 `yt-dlp --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
 - **无字幕** → `scripts/transcribe.py`，GPU 优先，自动降级。
 - **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
-- 两者都要 → 转写与高清帧各取所需，共用同一个 WORK_DIR。
+- 先用 fetch-hd.sh 创建全新 WORK，再向 WORK 转写，输入放外部。仅转写用 python3 scripts/task.py init WORK。
 
 **再判类型**，选对应模板（选错类型是这类笔记最常见的失败模式）：
 
@@ -74,7 +74,7 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 ### 1. 音频与转写
 
 ```bash
-python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh
+python <skill>/scripts/transcribe.py INPUT.m4a --out WORK --lang zh
 ```
 
 - `--model auto`（默认）优先用 **本地缓存里最大的模型**（medium > small > base > tiny），缓存缺位才下载；要强上某档就 `--model medium`。
@@ -88,7 +88,7 @@ python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh
 - **术语密集的视频先给前导提示**（零时间成本，源头减少谐音错字）：
 
   ```bash
-  python <skill>/scripts/transcribe.py WORK/audio.m4a --out WORK --lang zh \
+  python <skill>/scripts/transcribe.py INPUT.m4a --out WORK --lang zh \
     --domain 数学 --initial-prompt "考研线性代数：伴随矩阵 特征值 秩"
   ```
 
@@ -149,30 +149,25 @@ FAIL 的块要么修，要么在正文里标红说明未验证——不要沉默
 
 ### 5. 选图 → 落盘 → 自检
 
+先运行 `STAGE=$(python3 scripts/task.py stage WORK DEST)`。下文 STAGE 指返回路径，只在该目录写 index.md 或 <标题>-视频总结.md。
 **先按时间点选图**（文件名自带时间戳，缺图才能补）：
 
 ```bash
-python <skill>/scripts/pick-images.py WORK DEST \
+python <skill>/scripts/pick-images.py WORK STAGE \
   f_00009=融资结构图 f_00016=能力竞速
 # 输出 images/01-00-06-48-融资结构图.jpg …
-```
-
-**再落盘清理**：
-
-```bash
-bash <skill>/scripts/assemble-notes.sh "WORK" "DEST" "短名"
 ```
 
 **最后跑自检，PASS 才算写完**：
 
 ```bash
-python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WORK"
-# 图片缺失/宽度不足/数量越界/图注格式/时间轴错位/残留音视频 → FAIL，退出码 1
+python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work "WORK"
+# 图片缺失/宽度不足/数量越界/图注格式/时间轴错位 → FAIL，退出码 1
 ```
 
 - 有 FAIL 就修，别解释。
 - WARN 逐条判断：旧命名（老产物）、图注时间不在索引（多半是四舍五入，回查 `frames_index.txt` 的第三列秒数）都属于要处理的信号。
-- 缺图/糊图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK DEST "DEST/<标题>-视频总结.md"` 按文件名里的时间戳从原视频（≤720P）补回来。
+- 缺图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK STAGE "STAGE/<标题>-视频总结.md"` 按文件名里的时间戳从原视频（≤720P）补回来。
 - 数学/代码类额外跑 `verify-code.py`，失败块已修或标红。
 
 ### 6. 读图预算（可观测，不是口号）
@@ -180,7 +175,7 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work "WO
 每读完一次图，往 `WORK/readlog.txt` 追加一行：`sheet 1` / `frame 12` / `crop 1`。收尾交给自检器统计：
 
 ```bash
-python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work WORK --budget-log WORK/readlog.txt
+python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WORK --budget-log WORK/readlog.txt
 ```
 
 超预算（拼图 >3 / 单帧 >6 / 裁切 >4 / 合计 >9）会给 WARN，说明你在逐帧试错，回去用拼图定位。
@@ -218,7 +213,7 @@ python <skill>/scripts/check-notes.py "DEST/<标题>-视频总结.md" --work WOR
 | 退出码 | 现象 | 处理 |
 | --- | --- | --- |
 | 2 | 缺 yt-dlp / ffmpeg / python | 把安装命令原样告诉用户，不要硬跑 |
-| 2 | 音频文件不存在 | 先确认 `WORK/audio.m4a` 真的下下来了 |
+| 2 | 音频文件不存在 | 先确认 `INPUT.m4a` 真的下下来了 |
 | 3 | 下载分辨率 <1280 | 停下来：① 加 `--cookies-from-browser edge` 重取 ② 或用户同意后 `ALLOW_LOWRES=1` |
 | 4 | 读不到视频流 / 时长 <3s | 素材异常，先确认下载的是正片 |
 | 4 | 转写所有模型与设备组合都失败 | 检查音频有无人声、模型是否可用 |

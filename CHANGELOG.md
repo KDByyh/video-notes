@@ -227,3 +227,7 @@ bash scripts/selftest.sh      # SELFTEST PASS（4/4）
 ## v1.0 — 初版（2026-11-19）
 
 - 高清帧（1920）+ GPU 转写 + 合并稿 + 术语表 + 产物骨架
+
+### 2026-12-17 A1
+- fetch 仅创建新 WORK。用 task.py stage WORK DEST 创建暂存目录，选图和补图仅写 STAGE。清理按任务身份、文件元数据和保留标记执行。
+- python3 -m unittest discover tests 覆盖原件哈希、冲突、链接、低清、中断、手改与保留。

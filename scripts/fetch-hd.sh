@@ -11,7 +11,7 @@ set -euo pipefail
 
 # 退出码：0 正常 / 2 依赖缺失 / 3 需用户决策（低分辨率等，禁自降级）/ 4 素材不足
 die() { echo "[fetch] $2" >&2; exit "$1"; }
-for bin in yt-dlp ffmpeg ffprobe python; do
+for bin in yt-dlp ffmpeg ffprobe python3; do
   command -v "$bin" >/dev/null 2>&1 || die 2 "缺少 $bin，先装上再来（见 README 依赖表）"
 done
 
@@ -22,16 +22,19 @@ WIDTH="${4:-1920}"
 MODE="${5:-interval}"
 MAXF="${MAXF:-48}"
 
-mkdir -p "$OUT/frames" "$OUT/sheets"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+task() { python3 "$HERE/task.py" "$@"; }
+task init "$OUT"
+OUT="$(cd "$OUT" && pwd)"
 cd "$OUT"
-
+trap 'task cleanup "$OUT" || echo "[WARN] 清理失败" >&2' EXIT
+trap 'exit 130' INT TERM HUP
+mkdir sheets
+if [ "$MODE" != stable ]; then mkdir frames; fi
 echo "[1/5] 下载 ≤1080P 视频流"
-yt-dlp -f "bv*[height<=1080]+ba/b" --no-warnings --merge-output-format mp4 \
-  -o "video.%(ext)s" "$URL" 2>&1 | tail -3
-
-SRC="video.mp4"
-[ -f "$SRC" ] || SRC="$(ls video.* 2>/dev/null | head -1)"
-[ -f "$SRC" ] || { echo "下载失败：没有产出视频文件" >&2; exit 1; }
+SRC=$(yt-dlp --ignore-config --no-playlist --no-overwrites --print after_move:filepath \
+  -f "bv*[height<=1080]+ba/b" --merge-output-format mp4 -o "video.%(ext)s" -- "$URL")
+task record "$OUT" "$SRC" download "${KEEP_VIDEO:-0}"
 
 echo "[2/5] 分辨率自检"
 read -r VW VH < <(ffprobe -v error -select_streams v:0 \
@@ -46,16 +49,16 @@ if [ "${VW:-0}" -lt 1280 ]; then
   else
     echo "[fetch] 源仅 ${VW}x${VH}，低于 1280，抽出来小字必糊。" >&2
     echo "[fetch] 处理：① 加 --cookies-from-browser edge 重取 ② 或 ALLOW_LOWRES=1 接受降质。" >&2
-    rm -f "$SRC"
+
     exit 3
   fi
 fi
 
 # 来源留档：没有它就无法在删掉视频后补图（见 refetch.sh）
 # PYTHONIOENCODING 必须设，否则 Windows 上 yt-dlp 会把中文标题按 GBK 吐出来变乱码
-TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --skip-download --no-warnings \
-  --print "%(title)s" "$URL" 2>/dev/null || true)
-python - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
+TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --ignore-config --no-playlist --skip-download --no-warnings \
+  --print "%(title)s" -- "$URL" 2>/dev/null || true)
+python3 - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" <<'PY'
 import datetime, json, subprocess, sys
 out, url, src, title, mode, width = sys.argv[1:7]
 
@@ -89,15 +92,6 @@ if [ "$MODE" != "scene" ] && { [ "$EVERY" = "auto" ] || [ -z "$EVERY" ]; }; then
   EVERY=$(awk -v d="${DUR:-0}" -v m="$MAXF" 'BEGIN{ if (m<1) m=48; if (d<1) {print 20} else {v=int(d/m); if (v<1) v=1; print v} }')
   echo "      自动间隔 ${EVERY}s（时长 ${DUR%.*}s / 上限 ${MAXF} 帧）"
 fi
-# 旧帧默认清掉；KEEP_FRAMES=1 时归档到 frames.bak/ 再重抽，避免误伤已有素材
-if [ "${KEEP_FRAMES:-0}" = "1" ] && compgen -G "frames/f_*.jpg" >/dev/null; then
-  stamp=$(date +%H%M%S)
-  mkdir -p "frames.bak"
-  mv frames "frames.bak/frames-$stamp" && mkdir -p frames
-  echo "      旧帧已归档：frames.bak/frames-$stamp"
-else
-  rm -f frames/f_*.jpg
-fi
 if [ "$MODE" = "scene" ]; then
   # 纯 scene 检测对录屏太稀疏（静止画面无变化点，报告页可能整个漏掉）。
   # 用「场景变化 或 每 GAP 秒保底一帧」的合并表达式。
@@ -107,7 +101,7 @@ if [ "$MODE" = "scene" ]; then
   FR=${FR:-30}
   STEP=$(( FR * GAP ))
   echo "      帧率 ${FR}fps，保底间隔 ${GAP}s（每 ${STEP} 帧一帧）"
-  ffmpeg -hide_banner -loglevel info -y -i "$SRC" \
+  ffmpeg -hide_banner -loglevel info -n -i "$SRC" \
     -vf "select='gt(scene,0.15)+not(mod(n,${STEP}))',showinfo,scale=${WIDTH}:-2" \
     -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
   grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
@@ -116,18 +110,15 @@ elif [ "$MODE" = "stable" ]; then
   # 数学板书、公式推导、代码演示必须用这个模式（interval 抽到的是写一半的中间态）。
   SETTLE="${SETTLE:-3}"
   SCENE_T="${SCENE_T:-0.004}"
-  HERE="$(cd "$(dirname "$0")" && pwd)"
+
   echo "      稳定帧检测（SETTLE=${SETTLE}s SCENE_T=${SCENE_T}）…"
-  python "$HERE/extract-stable.py" "$SRC" "$OUT" \
+  python3 "$HERE/extract-stable.py" "$SRC" "$OUT" \
     --width "$WIDTH" --maxf "$MAXF" --settle "$SETTLE" --scene "$SCENE_T" \
     --stable-diff "${STABLE_DIFF:-2.0}" 2>&1 | sed 's/^/      /'
-  [ -s frame_times.txt ] || { echo "      ⚠ 稳定帧提取失败，退回 interval 采样" >&2
-    ffmpeg -hide_banner -loglevel error -y -i "$SRC" \
-      -vf "fps=1/${EVERY:-20},scale=${WIDTH}:-2" -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg
-    : > frame_times.txt; }
+
 else
   # showinfo 让每帧的真实 pts_time 落到 frame_times.txt，索引不再靠 (i-1)*EVERY 反推
-  ffmpeg -hide_banner -loglevel info -y -i "$SRC" \
+  ffmpeg -hide_banner -loglevel info -n -i "$SRC" \
     -vf "fps=1/${EVERY},scale=${WIDTH}:-2,showinfo" \
     -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
   grep -o 'pts_time:[0-9.]*' showinfo.log | cut -d: -f2 > frame_times.txt || true
@@ -159,8 +150,8 @@ for f in frames/f_*.jpg; do
 done
 
 echo "[5/5] 拼图 4×4（每格 480 宽）"
-rm -f sheets/sheet_*.jpg
-ffmpeg -hide_banner -loglevel error -y -framerate 1 -i frames/f_%05d.jpg \
+
+ffmpeg -hide_banner -loglevel error -n -framerate 1 -i frames/f_%05d.jpg \
   -vf "scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2,tile=4x4" \
   -q:v 2 sheets/sheet_%03d.jpg 2>/dev/null || echo "      （帧数不足 16，跳过拼图）"
 
@@ -181,9 +172,6 @@ for s in sheets/sheet_*.jpg; do
   done
 done
 
-if [ "${KEEP_VIDEO:-0}" != "1" ]; then
-  rm -f "$SRC" video.f*.mp4 video.f*.m4a
-  echo "      （已删除源视频，KEEP_VIDEO=1 可保留）"
-fi
-
+task outputs "$OUT"
+if [ -f showinfo.log ]; then task record "$OUT" showinfo.log log 0; fi
 echo "READY  out=$OUT  frames=$(ls frames/f_*.jpg 2>/dev/null | wc -l)  sheets=$(ls sheets/sheet_*.jpg 2>/dev/null | wc -l)"

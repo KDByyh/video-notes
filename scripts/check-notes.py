@@ -52,7 +52,7 @@ def jpeg_size(p: Path):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("note", type=Path)
-    ap.add_argument("--work", type=Path, help="素材目录（查 frames_index.txt / 残留音视频）")
+    ap.add_argument("--work", type=Path, help="素材目录（查 frames_index.txt）")
     ap.add_argument("--min-img", type=int, default=10)
     ap.add_argument("--max-img", type=int, default=15)
     ap.add_argument("--min-width", type=int, default=1280)
@@ -142,16 +142,6 @@ def main() -> int:
                 bare.append(m.group(0).strip())
     if bare:
         warns.append(f"{len(bare)} 个数字附近无（画面/讲述 mm:ss）：{bare[:5]}")
-
-    # 6) 素材目录清理
-    if a.work and a.work.is_dir():
-        # refetch.mp4 是补图用的 720P 缓存，属于已知的临时文件
-        junk = [f.name for f in a.work.rglob("*")
-                if f.suffix.lower() in (".mp4", ".m4a") and f.name != "refetch.mp4"]
-        if junk:
-            fails.append(f"素材目录残留音视频 {len(junk)} 个：{junk[:3]}")
-        if not (a.work / "source.json").is_file():
-            warns.append("素材目录没有 source.json，补图(refetch)将不可用")
 
     # 7) 读图预算（可选）
     if a.budget_log and a.budget_log.is_file():

@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# refetch.sh —— 按笔记里的图片名，把缺失/糊掉的图从原视频补回来
-#
-# 前提：WORK/source.json（fetch-hd.sh 写的），里面有 url 和原始分辨率。
-# 只下载 ≤720P，且只在真缺图时触发；补完可以把 WORK/refetch.mp4 删掉。
-#
-# 用法:
-#   bash refetch.sh WORK DEST_DIR NOTE.md [--min-width 1280] [--dry-run]
-# 例:
-#   bash refetch.sh .work/BV1xx ./视频总结/短名 "./视频总结/短名/xxx-视频总结.md"
+# refetch.sh WORK STAGE NOTE.md [--min-width N] [--dry-run]
+HERE="$(cd "$(dirname "$0")" && pwd)"
 set -euo pipefail
 
-# Windows 上 python 往管道里写中文会按 GBK 编码，bash 拿到的就是乱码文件名
+# Windows 上 python3 往管道里写中文会按 GBK 编码，bash 拿到的就是乱码文件名
 export PYTHONIOENCODING=utf-8
 
 WORK="${1:?用法: refetch.sh WORK DEST_DIR NOTE.md [--min-width N] [--dry-run]}"
@@ -28,20 +21,23 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+python3 "$HERE/task.py" check "$WORK" "$DEST"
 SRC_JSON="$WORK/source.json"
 [ -f "$SRC_JSON" ] || { echo "[refetch] 没有 $SRC_JSON，无法回取（源视频已删且没留来源）" >&2; exit 3; }
 
-URL=$(python -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('url',''))" "$SRC_JSON")
+URL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('url',''))" "$SRC_JSON")
 [ -n "$URL" ] || { echo "[refetch] source.json 里没有 url" >&2; exit 3; }
 echo "[refetch] 来源：$URL"
 
 # 缺哪些图：笔记里引用、磁盘上没有
-MISSING=$(python - "$NOTE" "$DEST" <<'PY'
+MISSING=$(python3 - "$NOTE" "$DEST" <<'PY'
 import re, sys
 from pathlib import Path
 note, dest = Path(sys.argv[1]), Path(sys.argv[2])
 text = note.read_text(encoding="utf-8", errors="replace")
 for rel in re.findall(r"!\[[^\]]*\]\((images/[^)\s]+)\)", text):
+    if not re.fullmatch(r"images/[^/\\]+[.]jpg", rel):
+        sys.exit("非法图片路径")
     if not (dest / rel).is_file():
         print(rel)
 PY
@@ -51,18 +47,12 @@ if [ -z "$MISSING" ]; then
   exit 0
 fi
 
-VIDEO="$WORK/refetch.mp4"
-if [ ! -f "$VIDEO" ] && [ -f "$WORK/video.mp4" ]; then
-  VIDEO="$WORK/video.mp4"
-fi
-if [ ! -f "$VIDEO" ]; then
-  if [ "$DRY" = "1" ]; then
-    echo "[refetch] (dry-run) 将下载 ≤720P：$URL"
-  else
-    echo "[refetch] 下载 ≤720P（只补图，不重下 1080P）…"
-    yt-dlp -f "bv*[height<=720]/b" --no-warnings --merge-output-format mp4 \
-      -o "$WORK/refetch.%(ext)s" "$URL" 2>&1 | tail -2
-  fi
+if [ "$DRY" != 1 ]; then
+  CACHE=$(mktemp -d "$WORK/refetch.XXXXXXXX")
+  VIDEO=$(yt-dlp --ignore-config --no-overwrites --no-playlist --print after_move:filepath -f "bv*[height<=720]/b" -o "$CACHE/video.%(ext)s" -- "$URL")
+  python3 "$HERE/task.py" record "$WORK" "$VIDEO" download 0
+  trap 'python3 "$HERE/task.py" cleanup "$WORK"' EXIT
+  trap 'exit 130' INT TERM HUP
 fi
 
 echo "$MISSING" | while read -r rel; do
@@ -82,7 +72,7 @@ echo "$MISSING" | while read -r rel; do
     echo "[refetch] (dry-run) $rel ← ${sec}s"
     continue
   fi
-  ffmpeg -hide_banner -loglevel error -y -ss "$sec" -i "$VIDEO" \
+  ffmpeg -hide_banner -loglevel error -n -ss "$sec" -i "$VIDEO" \
     -frames:v 1 -vf "scale=1920:-2" -q:v 2 "$dst"
   if [ -f "$dst" ]; then
     w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$dst")
@@ -93,4 +83,4 @@ echo "$MISSING" | while read -r rel; do
   fi
 done
 
-echo "[refetch] 完成；如需清理可 rm -f $VIDEO"
+echo "[refetch] 完成"

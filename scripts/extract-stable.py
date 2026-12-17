@@ -19,6 +19,10 @@
 from __future__ import annotations
 
 import argparse
+import task
+import tempfile
+import atexit
+import signal
 import re
 import subprocess
 import sys
@@ -89,11 +93,16 @@ def main() -> int:
     ap.add_argument("--keep-video", action="store_true")
     a = ap.parse_args()
 
+    a.outdir = task.safe(a.outdir)
+    if not a.outdir.exists():
+        task.init(a.outdir)
+    task.read(a.outdir)
     dur = ffprobe_duration(a.src)
     frames = a.outdir / "frames"
-    frames.mkdir(parents=True, exist_ok=True)
-    for old in frames.glob("f_*.jpg"):
-        old.unlink()
+    frames.mkdir()
+    probe = Path(tempfile.mkdtemp(dir=a.outdir))
+    atexit.register(task.cleanup, a.outdir)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
 
     print(f"[stable] scene 阈值 {a.scene} 探测版面变化…", file=sys.stderr)
     cands = scene_candidates(a.src, a.scene)
@@ -107,8 +116,8 @@ def main() -> int:
     # 覆盖范围依然是整支视频（踩过的坑：瘦身到 MAXF*2 再逐个验证，帧数被前段吃满，
     # 后半段一帧都没有）。
     work = thin(cands, a.maxf)
-    tmp_a = a.outdir / ".probe_a.jpg"
-    tmp_b = a.outdir / ".probe_b.jpg"
+    tmp_a = probe / ".probe_a.jpg"
+    tmp_b = probe / ".probe_b.jpg"
 
     times: list[float] = []
     unstable = 0
@@ -135,12 +144,14 @@ def main() -> int:
             continue
         dst = frames / f"f_{len(times) + 1:05d}.jpg"
         tmp_a.replace(dst)
+        task.record(a.outdir, dst, "frames")
         times.append(picked)
 
-    (a.outdir / "frame_times.txt").write_text(
-        "".join(f"{t:.3f}\n" for t in times), encoding="utf-8")
+    with (a.outdir / "frame_times.txt").open("x") as f:
+        f.writelines(f"{t:.3f}\n" for t in times)
     for p in (tmp_a, tmp_b):
-        p.unlink(missing_ok=True)
+        if p.exists():
+            task.record(a.outdir, p, "probe", False)
 
     print(f"[stable] 保留 {len(times)} 帧"
           + (f"，{unstable} 个候选始终未定格已跳过" if unstable else ""), file=sys.stderr)
