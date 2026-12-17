@@ -1,0 +1,101 @@
+"""Validate the actual staged article and atomically install it once."""
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import task
+
+HERE = Path(__file__).resolve().parent
+RECORD = 'publication.json'
+
+
+def install(stage, dest):
+    if os.name == 'nt':
+        os.rename(stage, dest)  # Windows rename refuses existing directories
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == 'darwin':
+        result = libc.renamex_np(os.fsencode(stage), os.fsencode(dest), 4)
+    elif hasattr(libc, 'renameat2'):
+        result = libc.renameat2(-100, os.fsencode(stage), -100, os.fsencode(dest), 1)
+    else:
+        raise OSError('系统不支持原子无覆盖发布')
+    if result:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err), str(dest))
+
+
+def inventory(root):
+    hashes = {}
+    for p in root.rglob('*'):
+        task.safe(p)
+        if p.is_dir() and p == root/'images':
+            continue
+        name = p.relative_to(root).as_posix()
+        if not p.is_file() or p.stat().st_nlink != 1:
+            raise ValueError(f'不安全的文件 {name}')
+        if name == RECORD:
+            continue
+        if not (name in ('source.json','frames_index.txt','sheets_index.txt','plan.json')
+                or (p.parent == root/'images' and p.suffix == '.jpg')
+                or (p.parent == root and p.suffix == '.md')):
+            raise ValueError(f'非公开附件 {name}')
+        hashes[name] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return hashes
+
+
+def source(root):
+    url = json.loads(task.safe(root/'source.json').read_text(encoding='utf8'))['url']
+    if not isinstance(url,str) or not url.strip():
+        raise ValueError('缺少来源')
+    return url
+
+
+def verify(root, url, task_id=None):
+    root = task.safe(root)
+    data = json.loads(task.safe(root/RECORD).read_text(encoding='utf8'))
+    files = inventory(root)
+    if (not data['task_id'] or (task_id and data['task_id'] != task_id)
+            or data['source'] != url or source(root) != url or data['files'] != files
+            or [name for name in files if name.endswith('.md')] != [data['note']]
+            or not (data['note']=='index.md' or data['note'].endswith('-视频总结.md'))):
+        raise ValueError('发布记录、来源或文件内容冲突')
+    return data
+
+
+def publish(w, s):
+    task_id = task.read(w)['id']
+    entry = task.read(w, f'.stage-{task_id}.json')
+    dest = task.safe(entry['dest'])
+    url = source(w)
+    if entry['stage'] != str(s):
+        raise ValueError('STAGE 不匹配')
+    if dest.exists():
+        verify(dest, url, task_id)
+        print('REUSED', dest)
+        return
+    note, dest = task.prepare(w,s)
+    files = inventory(s)
+    for cmd in (['check-notes.py', note, '--work', w, '--budget-log', w/'readlog.txt'],
+                ['verify-code.py', note, '--strict']):
+        subprocess.run([sys.executable, HERE/cmd[0], *cmd[1:]], check=True)
+    if not (s/RECORD).exists():
+        task.write(s/RECORD, dict(task_id=task_id, source=url, note=note.name, files=files))
+    verify(s, url, task_id)
+    install(s,dest)
+    print('PUBLISHED', dest)
+
+
+if __name__ == '__main__':
+    try:
+        work, stage = map(task.safe, sys.argv[1:])
+        publish(work, stage)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as err:
+        sys.exit(f'[FAIL] {err}')
+    try:
+        task.cleanup(work)
+    except Exception as err:
+        print('[WARN] 清理失败', err, file=sys.stderr)

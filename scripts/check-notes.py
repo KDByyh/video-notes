@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-IMG = re.compile(r"!\[[^\]]*\]\((images/[^)\s]+)\)")
+IMG = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
 CAPTION = re.compile(r"^\*(\d{2}):(\d{2})\s+(.+?)（(\d{3,4})P）\*$")
 CITE = re.compile(r"（(画面|讲述)\s*(\d{1,2}:\d{2})）")
 HEAD = re.compile(r"^(#{1,3})\s+(.+)$")
@@ -69,6 +69,9 @@ def main() -> int:
     refs = IMG.findall(text)
     missing, narrow, oldname = [], [], []
     for r in refs:
+        if not re.fullmatch(r"images/[^/\\]+[.]jpg", r) or (base/"images").is_symlink() or (base/r).is_symlink():
+            fails.append(f"非法图片路径 {r}")
+            continue
         f = base / r
         if not f.is_file():
             missing.append(r)

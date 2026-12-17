@@ -261,3 +261,6 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 
 ### 任务计划
 在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。
+
+### 发布与恢复
+检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。只有 PUBLISHED 或 REUSED 后才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。

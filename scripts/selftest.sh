@@ -101,7 +101,7 @@ else
   cat "$TMP/o4"; fail=1
 fi
 
-# 5) 队列与工作区解耦：入队后换个目录照样读得到，done 之后不再算 pending
+# 5) 队列与工作区解耦：入队后换个目录照样读得到，fail 之后不再算 pending
 qdata="$TMP/qdata"
 (
   cd "$TMP" || exit 1
@@ -110,7 +110,7 @@ qdata="$TMP/qdata"
 )
 qlist=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" list 2>&1 )
 qpath=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" path 2>&1 )
-( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" done 1 --out "$TMP" >/dev/null 2>&1 )
+( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" fail 1 --note offline >/dev/null 2>&1 )
 qafter=$( cd / && VIDEO_NOTES_QUEUE_DIR="$qdata" "$PY" "$HERE/queue.py" list 2>&1 )
 if printf '%s' "$qlist" | grep -q "BV1TEST00001" \
    && printf '%s' "$qpath" | grep -q "qdata" \

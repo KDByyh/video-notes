@@ -237,3 +237,7 @@ bash scripts/selftest.sh      # SELFTEST PASS（4/4）
 
 ### 2026-12-17 A3
 - plan.py 分离档位、类型、采样和读图预算。测试三档目标、越界、零图访谈及数学稳定帧。
+
+### 2026-12-17 A4
+- assemble-notes.sh WORK STAGE 检查正文和附件，通过后写 publication.json 并原子发布。done 必须提供匹配来源与哈希的成品目录。
+- 回归两种正文缺图、坏代码、发布后重试、手改保护、队列缺产物及来源冲突。

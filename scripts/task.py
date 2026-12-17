@@ -105,10 +105,16 @@ def prepare(w, s):
         src = safe(w/name)
         if src.is_file():
             dst = s/name
-            if dst.exists() and dst.read_bytes() == src.read_bytes():
+            content = src.read_bytes()
+            if name == 'source.json':
+                public = ('url','title','bvid','width','height','duration','frame_width','mode','fetched_at')
+                info = json.loads(content)
+                content = json.dumps({k:info[k] for k in public if k in info},
+                                     ensure_ascii=False, indent=2).encode()
+            if dst.exists() and dst.read_bytes() == content:
                 continue
             with dst.open('xb') as out:
-                out.write(src.read_bytes())
+                out.write(content)
     return notes[0], dest
 
 

@@ -149,14 +149,17 @@ def cmd_add(args: argparse.Namespace) -> None:
 def cmd_done(args: argparse.Namespace) -> None:
     rows = load()
     rec = resolve(rows, args.key)
+    from publish import verify
+    try:
+        verify(args.out, rec["url"], rec.get("task_id"))
+    except (ValueError, KeyError, OSError, TypeError) as err:
+        sys.exit(f"拒绝完成 {err}")
     rec["status"] = "done"
     rec["done_ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     if args.out:
         rec["out"] = str(Path(args.out).resolve())
     save(rows)
     print(f"已标记 done：第 {rec['_line']} 行 {rec.get('id', '')} -> {rec.get('out', '(未给产物路径)')}")
-    if args.out and not Path(args.out).exists():
-        print(f"警告：产物目录不存在 {args.out}", file=sys.stderr)
 
 
 def cmd_fail(args: argparse.Namespace) -> None:
@@ -228,7 +231,7 @@ def main() -> None:
 
     p_done = sub.add_parser("done", help="标记完成并记录产物目录")
     p_done.add_argument("key", help="行号或 id")
-    p_done.add_argument("--out", default="", help="产物目录")
+    p_done.add_argument("--out", required=True, help="产物目录")
     p_done.set_defaults(func=cmd_done)
 
     p_fail = sub.add_parser("fail", help="标记失败并写明原因")

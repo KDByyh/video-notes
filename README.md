@@ -179,21 +179,22 @@ pip install -r requirements-cuda.txt
 ```bash
 S=~/.dsh/skills/video-notes/scripts
 
-# 1) 音频 + 转写（模型和设备都自动选；有 GPU 就用 GPU）
-yt-dlp -f bestaudio -x --audio-format m4a -o work/audio "https://www.bilibili.com/video/BVxxx/"
-python $S/transcribe.py work/audio.m4a --out work --lang zh
+# 1) 新工作目录
+bash "$S/fetch-hd.sh" "https://www.bilibili.com/video/BVxxx/" work auto 1920 interval
 
-# 2) 高清帧（EVERY=auto 按 时长/MAXF 自动算间隔，一次铺满全片）
-bash $S/fetch-hd.sh "https://www.bilibili.com/video/BVxxx/" work auto 1920 interval
+# 2) 转写只读输入
+python3 "$S/transcribe.py" INPUT.m4a --out work --lang zh
 
 # 3) 只想转某一段（deep 档核对关键片段）
-python $S/transcribe.py work/audio.m4a --out work/seg --start 720 --end 1080
+python $S/transcribe.py INPUT.m4a --out work/seg --start 720 --end 1080
 
 # 4) 已有转写稿时，只做合并 + 术语替换
 python $S/merge-transcript.py work/transcript.txt --out work/col25.md --window 25
 
 # 5) 建产物目录、清理大文件、校验图片引用
-bash $S/assemble-notes.sh work ./视频总结/短名 "短名"
+STAGE=$(python3 "$S/task.py" stage work ./视频总结/短名)
+# 将选图写入 "$STAGE/images"，正文写入 "$STAGE/index.md" 或 "$STAGE/短名-视频总结.md"
+bash "$S/assemble-notes.sh" work "$STAGE"
 ```
 
 常用参数：
@@ -218,11 +219,11 @@ bash $S/assemble-notes.sh work ./视频总结/短名 "短名"
 ```
 视频总结/<短名>-<BV号>/
 ├── <标题>-视频总结.md      # 按类型模板：结论 → 主线 → 时间轴 → 数字 → 存疑
-├── images/01-00-06-48-融资结构图.jpg …   # 序号-时-分-秒-slug，10~15 张，1920 宽
+├── images/01-00-06-48-融资结构图.jpg …   # 序号-时-分-秒-slug，按计划配图
 └── frames_index.txt        # 帧 → 时间（含精确秒数），复核用
 ```
 
-音视频一律删除，但 **`source.json` 必须留**——它记着来源 URL 和原始分辨率，是缺图时 `refetch.sh` 能补回来的唯一依据。
+只清理登记且未保留的临时文件，但 **`source.json` 必须留**——它记着来源 URL 和原始分辨率，是缺图时 `refetch.sh` 能补回来的唯一依据。
 
 成品用自检器判定是否合格，不再靠人眼勾选：
 
