@@ -110,7 +110,9 @@ def prepare(w, s):
             dst = s/name
             content = src.read_bytes()
             if name == 'source.json':
-                public = ('url','title','bvid','width','height','duration','frame_width','mode','fetched_at')
+                public = ('url','title','bvid','width','height','duration','frame_width','mode','fetched_at',
+                          'requested_height','part','kind','start','levels','subtitle_source',
+                          'choice','degradation')
                 info = json.loads(content)
                 content = json.dumps({k:info[k] for k in public if k in info},
                                      ensure_ascii=False, indent=2).encode()

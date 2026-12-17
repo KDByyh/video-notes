@@ -39,18 +39,11 @@ def audit(rate='10', duration=90, offset=0, mode='interval'):
         times = [float(frame['best_effort_timestamp_time']) for frame in pts]
         assert abs(times[0]-offset)<.001
         times = [round(t-times[0],6) for t in times]
-        downloader = root/'yt-dlp'
-        downloader.write_text("""#!/bin/bash
-if [[ "$*" == *skip-download* ]]; then echo 测试; else
-  cp "$SOURCE" video.mkv && echo video.mkv
-fi
-""")
-        downloader.chmod(0o700)
         w = root/'work'
         env = dict(os.environ, PATH=tmp+':'+os.environ['PATH'], SOURCE=str(src),
                    MAXF='20', ALLOW_LOWRES='1', PLAN='', PYTHON=sys.executable,
                    VIDEO_NOTES_QUEUE_DIR=str(root/'queue'))
-        run('bash',S/'fetch-hd.sh','local',w,'auto','208',mode,env=env,stderr=subprocess.PIPE)
+        run('bash',S/'fetch-hd.sh',src,w,'auto','208',mode,env=env,stderr=subprocess.PIPE)
         index = [line.split() for line in (w/'frames_index.txt').read_text().splitlines()
                  if line.startswith('f_')]
         raw = (w/'frame_times.txt').read_text().splitlines()

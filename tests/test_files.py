@@ -61,8 +61,10 @@ class Files(unittest.TestCase):
     def test_fetch(self):
         self.env['PATH'] = str(self.root)+':'+self.env['PATH']
         for name, body in {
-            'yt-dlp':'if [[ "$*" == *skip-download* ]]; then echo 中文; else touch video.mp4; echo video.mp4; fi',
-            'ffprobe':'if [[ "$*" == *width,height* ]]; then echo "$W,720"; else echo \'{"streams":[{"duration":"90"}]}\'; fi',
+            'yt-dlp':"""if [[ "$*" == *skip-download* ]]; then
+echo '{"formats":[{"height":480},{"height":1080}],"subtitles":{"danmaku":[1]}}'
+else [[ "$*" == *height=1080* ]] && touch video.mp4 && echo video.mp4; fi""",
+            'ffprobe':"""echo '{"streams":[{"codec_type":"video","width":'"$W"',"height":'"$H"',"duration":"90"}]}'""",
             'ffmpeg':'kill -TERM "$PPID"; exit 1',
         }.items():
             p = self.root/name
@@ -71,6 +73,12 @@ class Files(unittest.TestCase):
         (self.root/"plan.json").write_text(self.cmd("plan.py","quick","math-code"))
         self.env["PLAN"] = "plan.json"
         for work,width,status in [('低 清','640',3),('中 断','1920',130)]:
-            self.env.update(W=width, KEEP_VIDEO='0')
-            self.cmd('fetch-hd.sh','url',work,code=status)
+            self.env.update(W=width,H='480' if status==3 else '1080', KEEP_VIDEO='0')
+            self.cmd('fetch-hd.sh','https://example.com/video/test?p=2&access=private',work,code=status)
             self.assertFalse((self.root/work/'video.mp4').exists())
+            if status==3:
+                import json
+                data = json.loads((self.root/work/'decision.json').read_text())
+                self.assertEqual(data['url'],'https://example.com/video/test?p=2')
+                self.assertEqual(data['subtitle_source'],'none')
+                self.assertEqual(data['height'],480)

@@ -35,6 +35,8 @@ def assess(base, work, config, sizes, captions, fails):
     policy = config.get('delivery', {})
     target = policy.get('height',source.get('requested_height',1080))
     choice = policy.get('choice',source.get('choice','original'))
+    if source.get('choice') in ('preview','text'):
+        choice = source['choice']
     rows = []
     if set(items)-set(sizes):
         fails.append('逐图记录与正文不一致')

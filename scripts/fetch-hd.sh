@@ -2,7 +2,7 @@
 # fetch-hd.sh —— 高清下载 + 智能抽帧 + 拼图 + 索引
 # 用法: fetch-hd.sh URL OUT_DIR [EVERY] [WIDTH] [MODE]
 #   EVERY  间隔秒数；auto（默认）= 按「时长 / MAXF」自动算，一次铺满全片
-#   WIDTH  抽帧宽度（默认 1920；1280 够看清 UI，1920 认得出小字，640 会糊）
+#   WIDTH  抽帧宽度（默认 1920；导出宽度不代表源画质）
 #   MODE   interval（默认，均匀采样）| scene（转场采样，长视频会被截断）| stable（稳定帧，数学/代码用）
 # 环境变量: MAXF 最大帧数（默认 48）KEEP_VIDEO=1 保留源视频
 #           SETTLE 稳定帧的定格延迟秒数（默认 3）；SCENE_T 版面变化阈值（默认 0.004）
@@ -11,7 +11,7 @@ set -euo pipefail
 
 # 退出码：0 正常 / 2 依赖缺失 / 3 需用户决策（低分辨率等，禁自降级）/ 4 素材不足
 die() { echo "[fetch] $2" >&2; exit "$1"; }
-for bin in yt-dlp ffmpeg ffprobe; do
+for bin in ffmpeg ffprobe; do
   command -v "$bin" >/dev/null 2>&1 || die 2 "缺少 $bin，先装上再来（见 README 依赖表）"
 done
 
@@ -38,61 +38,17 @@ OUT="$(cd "$OUT" && pwd)"
 cd "$OUT"
 trap 'task cleanup "$OUT" || echo "[WARN] 清理失败" >&2' EXIT
 trap 'exit 130' INT TERM HUP
+if [[ "$URL" != http://* && "$URL" != https://* && "$URL" != /* ]]; then URL="$OLDPWD/$URL"; fi
+echo "[1/5] 预检来源、原生档位与字幕"
+SRC=$("$PY" "$HERE/material.py" "$URL" --work "$OUT" --mode "$MODE" --width "$WIDTH")
+if [[ -z "$SRC" ]]; then echo "仅文字，跳过抽帧"; exit 0; fi
+echo "[2/5] 核对实际尺寸"
+DUR=$("$PY" -c 'import json,sys
+i=json.load(open("source.json",encoding="utf8"))
+print(i["width"],"x",i["height"],"字幕",i["subtitle_source"],i["degradation"],file=sys.stderr)
+print(i["duration"])')
 mkdir sheets
 if [ "$MODE" != stable ]; then mkdir frames; fi
-echo "[1/5] 下载 ≤1080P 视频流"
-SRC=$(yt-dlp --ignore-config --no-playlist --no-overwrites --print after_move:filepath \
-  -f "bv*[height<=1080]+ba/b" --merge-output-format mp4 -o "video.%(ext)s" -- "$URL")
-task record "$OUT" "$SRC" download "${KEEP_VIDEO:-0}"
-
-echo "[2/5] 分辨率自检"
-read -r VW VH < <(ffprobe -v error -select_streams v:0 \
-  -show_entries stream=width,height -of csv=p=0 "$SRC" | tr ',' ' ')
-DUR=$("$PY" "$HERE/frame_clock.py" duration "$SRC")
-echo "      源 ${VW}x${VH}，时长 ${DUR%.*}s"
-[ -n "${VW:-}" ] || die 4 "读不到视频流（可能只有音频或文件损坏）"
-awk -v d="${DUR:-0}" 'BEGIN{exit !(d>0)}' || die 4 "视频时长 ${DUR:-0}s 异常，先确认下到的是正片"
-if [ "${VW:-0}" -lt 1280 ]; then
-  if [ "${ALLOW_LOWRES:-0}" = "1" ]; then
-    echo "      ⚠ 源宽度 ${VW} < 1280，已按 ALLOW_LOWRES=1 继续（小字可能认不出）" >&2
-  else
-    echo "[fetch] 源仅 ${VW}x${VH}，低于 1280，抽出来小字必糊。" >&2
-    echo "[fetch] 处理：① 加 --cookies-from-browser edge 重取 ② 或 ALLOW_LOWRES=1 接受降质。" >&2
-
-    exit 3
-  fi
-fi
-
-# 来源留档：没有它就无法在删掉视频后补图（见 refetch.sh）
-# PYTHONIOENCODING 必须设，否则 Windows 上 yt-dlp 会把中文标题按 GBK 吐出来变乱码
-TITLE=$(PYTHONIOENCODING=utf-8 yt-dlp --ignore-config --no-playlist --skip-download --no-warnings \
-  --print "%(title)s" -- "$URL" 2>/dev/null || true)
-"$PY" - "$OUT" "$URL" "$SRC" "$TITLE" "$MODE" "$WIDTH" "$DUR" <<'PY'
-import datetime, json, subprocess, sys
-out, url, src, title, mode, width = sys.argv[1:7]
-
-def probe(args):
-    return subprocess.run(["ffprobe", "-v", "error", *args],
-                          capture_output=True, text=True).stdout.strip()
-
-info = {
-    "url": url,
-    "title": title,
-    "bvid": (url.split("/video/")[1].split("/")[0].split("?")[0]
-             if "/video/" in url else ""),
-    "width": probe(["-select_streams", "v:0", "-show_entries", "stream=width",
-                    "-of", "csv=p=0", src]),
-    "height": probe(["-select_streams", "v:0", "-show_entries", "stream=height",
-                     "-of", "csv=p=0", src]),
-    "duration": sys.argv[7],
-    "frame_width": width,
-    "mode": mode,
-    "fetched_at": datetime.datetime.now().isoformat(timespec="seconds"),
-}
-with open(f"{out}/source.json", "w", encoding="utf-8") as f:
-    json.dump(info, f, ensure_ascii=False, indent=2)
-print(f"      source.json: {info['bvid'] or 'n/a'} · {info['width']}x{info['height']}")
-PY
 
 echo "[3/5] 抽帧（mode=$MODE width=$WIDTH max=$MAXF）"
 [[ "$MAXF" =~ ^[1-9][0-9]*$ ]] || die 2 "MAXF 必须是正整数"

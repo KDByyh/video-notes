@@ -6,6 +6,8 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 
 # 视频转笔记
 
+先看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
+
 产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，仅按登记清理临时文件。
 
 > 与别人的 `video-note` skill 共存时：本 skill 只做「总结 / 要点 / 时间轴 / 视频转文字」，
@@ -19,7 +21,7 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 图片 | `images/NN-HH-MM-SS-内容.jpg`（序号-时-分-秒-slug），按 WORK/plan.json 配图，用 `pick-images.py` 生成，正文用相对路径引用 |
 | 正文 | `<标题>-视频总结.md` 或 `index.md`，按对应类型模板写 |
 | 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，四段齐才算合规 |
-| 抽帧宽度 | 默认 **1920**（能认出 UI 小字）。1280 是下限，640 会糊到无法核对文字 |
+| 抽帧宽度 | 默认 **1920**，文件下限 1280。按源高度标注，关键文字逐图核实 |
 | 清理 | 仅 python3 scripts/task.py cleanup WORK 按清单处理。禁止自行删除音视频或旧帧。 |
 | 自检 | 收尾跑 `check-notes.py`，**PASS 才算写完** |
 | 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张 + 裁切 ≤4 张，**总读图不超过 9 次** |
@@ -171,7 +173,7 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work "W
 
 - 有 FAIL 就修，别解释。
 - WARN 逐条判断：旧命名（老产物）、图注时间不在索引（多半是四舍五入，回查 `frames_index.txt` 的第三列秒数）都属于要处理的信号。
-- 缺图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK STAGE "STAGE/<标题>-视频总结.md"` 按文件名里的时间戳从原视频（≤720P）补回来。
+- 缺图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK STAGE "STAGE/<标题>-视频总结.md"` 按文件名里的时间戳从原视频补回来。
 - 数学/代码类额外跑 `verify-code.py`，失败块已修或标红。
 
 ### 6. 读图预算（可观测，不是口号）
@@ -218,7 +220,7 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | --- | --- | --- |
 | 2 | 缺 yt-dlp / ffmpeg / python | 把安装命令原样告诉用户，不要硬跑 |
 | 2 | 音频文件不存在 | 先确认 `INPUT.m4a` 真的下下来了 |
-| 3 | 下载分辨率 <1280 | 停下来：① 加 `--cookies-from-browser edge` 重取 ② 或用户同意后 `ALLOW_LOWRES=1` |
+| 3 | 低于计划画质 | 保留待选择状态，询问本地高清、文字、本次预览或暂停 |
 | 4 | 读不到视频流 / 时长 <3s | 素材异常，先确认下载的是正片 |
 | 4 | 转写所有模型与设备组合都失败 | 检查音频有无人声、模型是否可用 |
 | 0 | B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
