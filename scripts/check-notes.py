@@ -42,6 +42,7 @@ def main() -> int:
     ap.add_argument("--max-img", type=int, default=15)
     ap.add_argument("--min-width", type=int, default=1280)
     ap.add_argument("--budget-log", type=Path, help="读图日志（每行 sheet N / frame N / crop N）")
+    ap.add_argument("--plan", type=Path)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
@@ -88,6 +89,16 @@ def main() -> int:
         fails.append(f"图片宽度 <{a.min_width}：{narrow[:5]}")
     if len(set(refs)) != len(refs):
         warns.append("有图片被重复引用")
+    plan = a.plan or (a.work or base)/"plan.json"
+    if a.plan or plan.exists():
+        config = json.loads(plan.read_text(encoding="utf8"))
+        images = config["images"]
+        a.min_img, a.max_img = images["min"], images["max"]
+        nums["计划目标"] = images["target"]
+        if uniq < images["target"] and not images["reason"].strip():
+            fails.append(f"图片数 {uniq} 少于目标 {images['target']}，请在计划记录原因")
+        if a.work and not a.budget_log:
+            a.budget_log = a.work/"readlog.txt"
     if not (a.min_img <= uniq <= a.max_img):
         fails.append(f"图片数 {uniq} 不在 {a.min_img}~{a.max_img}")
     if oldname:
@@ -131,6 +142,8 @@ def main() -> int:
         warns.append(f"{len(bare)} 个数字附近无（画面/讲述 mm:ss）：{bare[:5]}")
 
     # 7) 读图预算（可选）
+    if a.budget_log and not a.budget_log.is_file():
+        fails.append("缺少读图日志")
     if a.budget_log and a.budget_log.is_file():
         log = a.budget_log.read_text(encoding="utf-8", errors="replace")
         sheets = len(re.findall(r"^\s*sheet\b", log, re.M))
@@ -138,13 +151,13 @@ def main() -> int:
         crops = len(re.findall(r"^\s*crop\b", log, re.M))
         nums["读图 拼图/单帧/裁切"] = f"{sheets}/{frames}/{crops}"
         if sheets > 3:
-            warns.append(f"拼图读了 {sheets} 张 > 预算 3")
+            fails.append(f"拼图读了 {sheets} 张 > 预算 3")
         if frames > 6:
-            warns.append(f"单帧读了 {frames} 张 > 预算 6")
+            fails.append(f"单帧读了 {frames} 张 > 预算 6")
         if crops > 4:
-            warns.append(f"裁切读了 {crops} 张 > 预算 4")
+            fails.append(f"裁切读了 {crops} 张 > 预算 4")
         if sheets + frames + crops > 9:
-            warns.append(f"总读图 {sheets + frames + crops} > 预算 9")
+            fails.append(f"总读图 {sheets + frames + crops} > 预算 9")
 
     nums["中文字数"] = len(re.findall(r"[\u4e00-\u9fff]", text))
     nums["存疑标记"] = text.count("存疑")

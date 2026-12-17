@@ -33,6 +33,7 @@ def init(w):
     if w.exists():
         raise ValueError("请使用新 WORK 目录")
     w.mkdir(mode=0o700, parents=True)
+    (w/'readlog.txt').touch(exist_ok=False)
     write(w/'.task.json', dict(id=uuid.uuid4().hex, root=str(w), inode=identity(w)))
 
 
@@ -100,7 +101,7 @@ def prepare(w, s):
     notes = [p for p in s.glob('*.md') if p.name == 'index.md' or p.name.endswith('-视频总结.md')]
     if len(notes) != 1:
         raise ValueError('需要唯一正文')
-    for name in ('source.json','frames_index.txt','sheets_index.txt'):
+    for name in ('source.json','frames_index.txt','sheets_index.txt','plan.json'):
         src = safe(w/name)
         if src.is_file():
             dst = s/name

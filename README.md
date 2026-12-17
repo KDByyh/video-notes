@@ -374,3 +374,6 @@ MIT
 
 ### 离线验证
 运行 `bash scripts/selftest.sh` 和 `python3 -m unittest discover tests`。Bash 入口按 PYTHON（显式指定时只用此项）、python3、python 选择 3.10+。stable 和成品 JPEG 解码需要 Pillow，有字幕可跳过 faster-whisper。verify-code.py --strict 对内容错误、缺检查器（含 YAML）和异常分别返回 1、2、3。LaTeX 只检查配对。
+
+### 任务计划
+在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。

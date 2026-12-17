@@ -16,7 +16,7 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 项 | 规则 |
 | --- | --- |
 | 产物目录 | `视频总结/<短名>-<BV或ID>/` |
-| 图片 | `images/NN-HH-MM-SS-内容.jpg`（序号-时-分-秒-slug），**10~15 张**，用 `pick-images.py` 生成，正文用相对路径引用 |
+| 图片 | `images/NN-HH-MM-SS-内容.jpg`（序号-时-分-秒-slug），按 WORK/plan.json 配图，用 `pick-images.py` 生成，正文用相对路径引用 |
 | 正文 | `<标题>-视频总结.md` 或 `index.md`，按对应类型模板写 |
 | 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，四段齐才算合规 |
 | 抽帧宽度 | 默认 **1920**（能认出 UI 小字）。1280 是下限，640 会糊到无法核对文字 |
@@ -258,3 +258,6 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | `requirements.txt` / `requirements-cuda.txt` | 基础依赖 / GPU 运行库 |
 | `README.md` | 对外介绍与安装使用说明 |
 | `AGENTS.md` | 维护约定：每次改动必须提交推送 |
+
+### 任务计划
+在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。

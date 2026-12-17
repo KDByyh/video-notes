@@ -1,6 +1,6 @@
 # 任务卡模板（可选：把一条视频派给子代理时用）
 
-**什么时候用**：视频 >60 分钟、帧多、要连读十几张图，主上下文会被吃掉。这时把本模板填好存成 `WORK/task.md`，派发话术只有一句：
+**什么时候用**：视频 >60 分钟、帧多、需要核对多处画面，主上下文会被吃掉。这时把本模板填好存成 `WORK/task.md`，派发话术只有一句：
 
 > 先读 `WORK/task.md`，按它执行。别复述，别补充。
 
@@ -18,9 +18,10 @@
 - 帧索引：{WORK}/frames_index.txt（f_00012.jpg → 00:06:48，第三列是精确秒数）
 - 拼图：{WORK}/sheets/sheet_001.jpg …（**只用来定位，不抄字**）
 - 源信息：{WORK}/source.json（url / 原始分辨率；补图靠它）
-- 输出：{DEST}/{短名}-视频总结.md，图片放 {DEST}/images/
+- 输出：{STAGE}/{短名}-视频总结.md，图片放 {STAGE}/images/
 
 ## 硬规则（照做，别发挥）
+- 先读 {WORK}/plan.json，按 images 配图，少图在 reason 说明。合计读图 ≤9。
 
 - 图注格式：`*06:48 内容（1080P）*`，四段齐全
 - 图片命名：用 `pick-images.py` 生成 `NN-HH-MM-SS-slug.jpg`，不要手写名字
@@ -41,7 +42,7 @@
 ## 完事必跑
 
 ```bash
-python {skill}/scripts/check-notes.py "{DEST}/{短名}-视频总结.md" --work "{WORK}" \
+python {skill}/scripts/check-notes.py "{STAGE}/{短名}-视频总结.md" --work "{WORK}" \
   --budget-log "{WORK}/readlog.txt"
 # PASS 才算完；FAIL 自己修，别交给编排者猜
 ```
@@ -49,7 +50,7 @@ python {skill}/scripts/check-notes.py "{DEST}/{短名}-视频总结.md" --work "
 数学/代码类再加：
 
 ```bash
-python {skill}/scripts/verify-code.py "{DEST}/{短名}-视频总结.md"
+python {skill}/scripts/verify-code.py "{STAGE}/{短名}-视频总结.md"
 ```
 
 ## 禁止

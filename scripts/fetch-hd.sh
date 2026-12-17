@@ -21,12 +21,19 @@ EVERY="${3:-auto}"
 WIDTH="${4:-1920}"
 MODE="${5:-interval}"
 MAXF="${MAXF:-48}"
+if [[ -n "${PLAN:-}" ]]; then
+  read -r EVERY WIDTH MODE MAXF < <("$PY" -c '
+import json,sys
+e=json.load(open(sys.argv[1],encoding="utf8"))["extract"]
+print(e["every"],e["width"],e["mode"],e["maxf"])' "$PLAN")
+fi
 if [[ "$MODE" == stable ]]; then "$PY" -c "from PIL import Image" || die 2 "stable 需要 Pillow"; fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/runtime.sh"
 task() { "$PY" "$HERE/task.py" "$@"; }
 task init "$OUT"
+if [[ -n "${PLAN:-}" ]]; then cp "$PLAN" "$OUT/plan.json"; fi
 OUT="$(cd "$OUT" && pwd)"
 cd "$OUT"
 trap 'task cleanup "$OUT" || echo "[WARN] 清理失败" >&2' EXIT

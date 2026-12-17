@@ -27,10 +27,10 @@
 ## 落盘即自检（不再靠人眼勾选）
 
 ```bash
-python <skill>/scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" --work "<素材目录>"
+python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work "<素材目录>"
 ```
 
 它会把上面这些规则变成断言，打印 PASS/FAIL + 量化数字；退出码 1 表示有硬伤。
 **PASS 才算写完**，WARN 需要你逐条判断是「已知取舍」还是「真漏了」。
 
-它查的：图片存在与宽度 ≥1280、图片数 10~15、命名是否带时间戳、图注格式、图注时间是否真落在 `frames_index.txt` 里、数字附近有无出处标记、素材目录有无残留音视频、是否有 `source.json`（决定能否补图）；给了 `--budget-log` 时还会统计读图次数是否超预算。
+它查的：图片存在与宽度 ≥1280、图片数按 WORK/plan.json（少于目标填写 reason）、命名是否带时间戳、图注格式、图注时间是否真落在 `frames_index.txt` 里、数字附近有无出处标记；给了 `--budget-log` 时还会统计读图次数是否超预算。
