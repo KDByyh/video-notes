@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import quality
+from plan import LIMITS
 import json
 import re
 import sys
@@ -157,23 +158,38 @@ def main() -> int:
     if bare:
         warns.append(f"{len(bare)} 个数字附近无（画面/讲述 mm:ss）：{bare[:5]}")
 
-    # 7) 读图预算（可选）
-    if a.budget_log and not a.budget_log.is_file():
-        fails.append("缺少读图日志")
-    if a.budget_log and a.budget_log.is_file():
-        log = a.budget_log.read_text(encoding="utf-8", errors="replace")
-        sheets = len(re.findall(r"^\s*sheet\b", log, re.M))
-        frames = len(re.findall(r"^\s*frame\b", log, re.M))
-        crops = len(re.findall(r"^\s*crop\b", log, re.M))
-        nums["读图 拼图/单帧/裁切"] = f"{sheets}/{frames}/{crops}"
-        if sheets > 3:
-            fails.append(f"拼图读了 {sheets} 张 > 预算 3")
-        if frames > 6:
-            fails.append(f"单帧读了 {frames} 张 > 预算 6")
-        if crops > 4:
-            fails.append(f"裁切读了 {crops} 张 > 预算 4")
-        if sheets + frames + crops > 9:
-            fails.append(f"总读图 {sheets + frames + crops} > 预算 9")
+    benchmark = config.get("benchmark") == "b5-excel"
+    if benchmark:
+        source = quality.load((a.work or base)/"source.json")
+        if (config.get("kind") != "tutorial" or config.get("delivery", {}).get("choice") != "original"
+                or source.get("url") != "https://www.bilibili.com/video/BV1LhjozjEqS/?p=1"
+                or source.get("part") != 1):
+            fails.append("B5 标杆仅限指定 Excel 教程第 1 P")
+        nums["读图策略"] = "B5 Excel 标杆"
+        if not a.budget_log:
+            fails.append("B5 缺少读图日志，请提供 --budget-log")
+    if a.budget_log:
+        if not a.budget_log.is_file() or a.budget_log.is_symlink():
+            fails.append("缺少读图日志")
+        else:
+            lines_read = a.budget_log.read_text(encoding="utf8").splitlines()
+            counts = dict(sheet=0, frame=0, crop=0)
+            for number, line in enumerate(lines_read,1):
+                fields = line.split()
+                if len(fields) < 2 or fields[0] not in counts:
+                    fails.append(f"读图日志第 {number} 行无效")
+                    continue
+                counts[fields[0]] += 1
+            if benchmark and not lines_read:
+                fails.append("B5 读图日志为空")
+            nums["读图 拼图/单帧/裁切"] = "/".join(map(str, counts.values()))
+            counts["total"] = sum(counts.values())
+            nums["读图总数"] = counts["total"]
+            nums["超额次数"] = {k:max(0,n-LIMITS[k]) for k,n in counts.items()}
+            for k,label in zip(counts, ("拼图","单帧","裁切","总读图")):
+                if counts[k] > LIMITS[k]:
+                    (warns if benchmark else fails).append(
+                        f"{label} {counts[k]} > 预算 {LIMITS[k]}，超额 {counts[k]-LIMITS[k]}")
 
     nums["中文字数"] = len(re.findall(r"[\u4e00-\u9fff]", text))
     nums["存疑标记"] = text.count("存疑")

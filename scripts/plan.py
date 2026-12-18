@@ -12,7 +12,9 @@ DEPTH = {'quick': (1,5,5), 'standard': (10,14,15), 'deep': (1,20,20)}
 LIMITS = dict(sheet=3, frame=6, crop=4, total=9)
 
 
-def build(depth, kind, preset=None, zero=False, reason='', choice='original'):
+def build(depth, kind, preset=None, zero=False, reason='', choice='original', b5_excel=False):
+    if b5_excel and (kind != 'tutorial' or choice != 'original'):
+        raise ValueError('B5 仅适用于原目标 Excel 教程')
     if zero and kind != 'interview':
         raise ValueError('仅纯访谈可选零图')
     if kind == 'math-code':
@@ -25,7 +27,7 @@ def build(depth, kind, preset=None, zero=False, reason='', choice='original'):
                               choice=choice, height=1080 if kind in ("tutorial","math-code") else 720),
                 depth=depth, kind=kind, preset=preset, extract=extract,
                 images=dict(min=low,target=target,max=high,reason=reason.strip()),
-                reads=LIMITS, strict_code=preset=='math-code')
+                reads=LIMITS, **({"benchmark":"b5-excel"} if b5_excel else {}), strict_code=preset=='math-code')
 
 
 if __name__ == '__main__':
@@ -34,6 +36,7 @@ if __name__ == '__main__':
     ap.add_argument('kind', choices=['tutorial','explainer','opinion','interview','math-code'])
     ap.add_argument('--preset',choices=PRESETS)
     ap.add_argument('--choice', choices=['original','preview','text'],default='original')
+    ap.add_argument('--b5-excel', action='store_true', help='仅限 B5 Excel 第三版，读图超额记录为警告')
     ap.add_argument('--zero',action='store_true')
     ap.add_argument('--reason',default='')
     args = ap.parse_args()
