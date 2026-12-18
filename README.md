@@ -2,7 +2,7 @@
 
 先看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
 
-📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md) · [第一阶段修改方案](PHASE-A.md) · [阶段 B 方案](PHASE-B.md) · [B4 教程复现方案](B4-PLAN.md)（含规划中的能力） · [高清来源复查](B4-HD-RESULTS.md) · [B5 Excel 高清标杆计划](B5-EXCEL-BENCHMARK.md) · [B5 试读与九次读图验证](B5-VALIDATION.md)
+📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md) · [第一阶段修改方案](PHASE-A.md) · [阶段 B 方案](PHASE-B.md) · [B4 教程复现方案](B4-PLAN.md)（含规划中的能力） · [高清来源复查](B4-HD-RESULTS.md) · [B5 Excel 高清标杆计划](B5-EXCEL-BENCHMARK.md) · [B5.3～B6 九次读图与跨视频验证](B5-VALIDATION.md)
 
 把 B 站（或任何 yt-dlp 支持的站点）的视频，变成一份**能直接读的 Markdown 笔记 + 看得清的关键截图**，并在收尾时删掉下载的音视频。
 
