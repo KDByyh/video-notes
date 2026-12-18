@@ -58,9 +58,13 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 
 ### 0. 判路线
 
-先 `video_material action=probe` 拿标题/时长，并看 hint 判断有无站方字幕：
+用户明确指定有权处理的本地原片或平台允许用于抽帧的导出文件时，直接使用本地路径，跳过在线探测。先运行 `python3 <skill>/scripts/material.py "$VIDEO"` 核对源尺寸和时长，再把同一路径作为 fetch-hd.sh 的第一个参数。核对视频与分集，保留原文件。
 
-- **有字幕** → `video_material action=material`（或 `yt-dlp --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
+在线高清入口仅匿名使用。未确认平台允许本任务的账号接口前，不读取浏览器凭据，不要求用户发送 Cookie。播放器可选档位和导出图片宽度均不能证明取得了高清源流。
+
+在线任务先 `video_material action=probe` 拿标题/时长，并看 hint 判断有无站方字幕：
+
+- **有字幕** → `video_material action=material`（或 `yt-dlp --ignore-config --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
 - **无字幕** → `scripts/transcribe.py`，GPU 优先，自动降级。
 - **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
 - 先用 fetch-hd.sh 创建全新 WORK，再向 WORK 转写，输入放外部。仅转写用 python3 scripts/task.py init WORK。
@@ -89,7 +93,7 @@ python <skill>/scripts/transcribe.py INPUT.m4a --out WORK --lang zh
 - 实测 110 分钟音频：GPU 20.8× 实时 ≈ 5~6 分钟，纯 CPU 7.4× ≈ 15 分钟。
 - 产出三份：`transcript.txt`（逐句）、`transcript_col.md`（每 25 秒合并，**优先读这份**）、`transcript.srt`。
 - 转写与合并都会自动套用 `references/glossary.md` 的术语替换。
-- 音频来源：`yt-dlp -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
+- 音频来源：`yt-dlp --ignore-config -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
 - 只想核对某一段：`--start 720 --end 1080`。
 - **术语密集的视频先给前导提示**（零时间成本，源头减少谐音错字）：
 
@@ -223,7 +227,7 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | 3 | 低于计划画质 | 保留待选择状态，询问本地高清、文字、本次预览或暂停 |
 | 4 | 读不到视频流 / 时长 <3s | 素材异常，先确认下载的是正片 |
 | 4 | 转写所有模型与设备组合都失败 | 检查音频有无人声、模型是否可用 |
-| 0 | B 站 567 限流 | 换 cookie 或降低并发，串行重试一次 |
+| 0 | B 站 567 限流 | 暂停在线请求，待限流解除后再试 |
 | 0 | 站方无字幕且音频很长 | 用 `transcribe.py` 走 GPU；无卡时 `--model small` 折中，或只转关键段 |
 | 0 | GPU 不可用 | 脚本自动降级 CPU；要开 GPU 执行 `pip install -r requirements-cuda.txt`（自动挂 DLL，不用装 CUDA Toolkit） |
 | 0 | 报 `cublas64_12.dll is not found` | 同上；或显卡驱动过旧，先更新驱动 |
