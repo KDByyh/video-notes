@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         B站视频 → DSH 笔记
 // @namespace    dsh.video-notes
-// @version      1.1
+// @version      1.2
 // @description  在 B 站视频页右下角加一个按钮，把当前链接投给本机 DSH 全局队列
 // @match        https://www.bilibili.com/video/*
 // @grant        GM_xmlhttpRequest
@@ -39,13 +39,20 @@
   };
 
   btn.onclick = () => {
+    const url = new URL(location.origin + location.pathname);
+    const parts = new URLSearchParams(location.search).getAll('p');
+    if (parts.length > 1 || (parts.length && !/^[1-9][0-9]*$/.test(parts[0]))) {
+      toast('请确认分集编号', true);
+      return;
+    }
+    if (parts.length) url.searchParams.set('p', parts[0]);
     btn.disabled = true;
     btn.textContent = '提交中…';
     GM_xmlhttpRequest({
       method: 'POST',
       url: ENDPOINT,
       headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN },
-      data: JSON.stringify({ url: location.href, title: document.title }),
+      data: JSON.stringify({ url: url.href, title: document.title }),
       timeout: 5000,
       onload: (r) => {
         let ok = r.status === 200;

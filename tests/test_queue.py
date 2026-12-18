@@ -49,6 +49,15 @@ class Queue(unittest.TestCase):
         self.assertEqual(p.returncode,1)
         self.assertEqual(path.read_bytes(),before)
 
+    def test_private_query(self):
+        raw = 'https://user:PRIVATE@www.bilibili.com/video/BV1LhjozjEqS/?p=2&v=PRIVATE&access=PRIVATE#PRIVATE'
+        output = self.cmd('queue.py','add',raw,'--title',raw)
+        self.assertNotIn('PRIVATE',output)
+        data = self.cmd('queue.py','list','--json')
+        self.assertNotIn('PRIVATE',data)
+        self.assertEqual(json.loads(data)[0]['url'],'https://www.bilibili.com/video/BV1LhjozjEqS/?p=2')
+        self.cmd('queue.py','add','https://example.org/?p=1&p=3',code=1)
+
     def test_hook(self):
         from test_files import S
         subprocess.run([sys.executable,'-c',"""
@@ -57,7 +66,7 @@ import hook_server as h
 h.ensure_data_dir()
 req = object.__new__(h.Handler)
 req.path = '/hook'
-body = b'{"url":"https://example.org/video"}'
+body = b'{"url":"https://example.org/video?p=3&key=PRIVATE"}'
 req.headers = {'X-Token':h.token(), 'Content-Length':str(len(body))}
 req.rfile = io.BytesIO(body)
 results = []
@@ -67,5 +76,7 @@ assert results == [200]
 """],cwd=S.parent/'webhook',env=self.env,check=True,capture_output=True)
         rows=json.loads(self.cmd('queue.py','list','--json'))
         self.assertEqual(rows[0]['status'],'pending')
+        self.assertEqual(rows[0]['url'],'https://example.org/video?p=3')
+        self.assertNotIn('PRIVATE',(self.root/'queue/hook.log').read_text())
 
 del Publication

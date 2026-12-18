@@ -32,6 +32,7 @@ import sys
 import time
 import uuid
 import queue_store as store
+from public_source import queue_source, public_title
 from pathlib import Path
 
 DEFAULT_DIR = Path.home() / ".dsh" / "video-notes-hook"
@@ -119,12 +120,12 @@ def cmd_add(args: argparse.Namespace) -> None:
     record = {
         "id": store.new_id(),
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "url": args.url,
-        "title": (args.title or "").strip()[:200],
+        "url": queue_source(args.url.strip()),
+        "title": public_title(args.title or ""),
         "status": "pending",
     }
     store.enqueue(queue_path(),record)
-    print(f"已入队 {record['id']}  {args.url}")
+    print(f"已入队 {record['id']}  {record['url']}")
 
 
 def cmd_claim(args):

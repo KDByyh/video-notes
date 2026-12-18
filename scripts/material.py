@@ -8,7 +8,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
+from public_source import public_url, public_title
 
 import frame_clock
 import quality
@@ -25,15 +26,6 @@ def local_id(path):
         for block in iter(lambda: f.read(1024*1024), b''):
             digest.update(block)
     return 'local:'+digest.hexdigest()
-
-
-def public_url(url):
-    parsed = urlsplit(url)
-    if parsed.scheme not in ('http','https') or not parsed.hostname:
-        raise ValueError('需要公开视频链接或可读的本地文件')
-    query = parse_qs(parsed.query)
-    fields = {k:query[k][0] for k in ('p','v') if k in query and query[k][0].replace('-','').replace('_','').isalnum()}
-    return parsed._replace(netloc=parsed.hostname, query=urlencode(fields),fragment='').geturl()
 
 
 def remote(url, *options, cwd=None):
@@ -83,7 +75,7 @@ def probe(locator):
         return any(v for name,v in (data.get(k) or {}).items() if name.lower()!='danmaku')
     subs = 'platform' if available('subtitles') else 'automatic' if available('automatic_captions') else 'none'
     part = int(parse_qs(urlsplit(url).query).get('p',['1'])[0])
-    return dict(url=url,kind='anonymous',title=data.get('title',''),part=part,
+    return dict(url=url,kind='anonymous',title=public_title(data.get('title') or ''),part=part,
                 bvid=urlsplit(url).path.split('/video/')[-1].split('/')[0] if '/video/' in url else '',
                 levels=levels,subtitle_source=subs)
 

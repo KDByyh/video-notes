@@ -22,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(HERE, "..", "scripts"))
 import queue_store as store
+from public_source import public_url, public_title
 
 DATA = os.environ.get("VIDEO_NOTES_QUEUE_DIR") or os.path.join(
     os.path.expanduser("~"), ".dsh", "video-notes-hook"
@@ -132,8 +133,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": str(exc)})
             return
 
-        url = str(payload.get("url", "")).strip()
-        title = str(payload.get("title", "")).strip()[:200]
+        try:
+            url = public_url(str(payload.get("url", "")).strip())
+            title = public_title(str(payload.get("title", "")))
+        except (ValueError, AttributeError):
+            self._json(400, {"ok": False, "error": "invalid source"})
+            return
         if not url.startswith("https://"):
             self._json(400, {"ok": False, "error": "url must be https"})
             return
@@ -151,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError) as err:
             self._json(500, {"ok": False, "error": str(err)})
             return
-        log(f"queued {record['id']} {url}")
+        log(f"queued {record['id']}")
         self._json(200, {"ok": True, "queued": record})
 
     def log_message(self, fmt: str, *args) -> None:  # 关掉默认的每请求打屏
