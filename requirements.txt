@@ -1,3 +1,5 @@
+-r requirements-download.txt
+
 # 语音转写（可选；有站方字幕时用不到）
 faster-whisper>=1.0.0
 

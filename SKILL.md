@@ -6,6 +6,8 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 
 # 视频转笔记
 
+远程素材先执行 `python3 <skill>/scripts/downloader.py`，核对锁定版本及实际路径。退出 2 时在对应环境安装 `python3 -m pip install -r <skill>/requirements-download.txt`。本地输入跳过。
+
 先看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
 
 产出物是一份能直接读的 Markdown + 若干张看得清的关键截图，仅按登记清理临时文件。
@@ -64,7 +66,7 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 
 在线任务先 `video_material action=probe` 拿标题/时长，并看 hint 判断有无站方字幕：
 
-- **有字幕** → `video_material action=material`（或 `yt-dlp --ignore-config --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
+- **有字幕** → `video_material action=material`（或 `python3 <skill>/scripts/downloader.py --write-subs --write-auto-subs --sub-langs "zh-CN,ai-zh"`），转写这步接近零成本。
 - **无字幕** → `scripts/transcribe.py`，GPU 优先，自动降级。
 - **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
 - 先用 fetch-hd.sh 创建全新 WORK，再向 WORK 转写，输入放外部。仅转写用 python3 scripts/task.py init WORK。
@@ -93,7 +95,7 @@ python <skill>/scripts/transcribe.py INPUT.m4a --out WORK --lang zh
 - 实测 110 分钟音频：GPU 20.8× 实时 ≈ 5~6 分钟，纯 CPU 7.4× ≈ 15 分钟。
 - 产出三份：`transcript.txt`（逐句）、`transcript_col.md`（每 25 秒合并，**优先读这份**）、`transcript.srt`。
 - 转写与合并都会自动套用 `references/glossary.md` 的术语替换。
-- 音频来源：`yt-dlp --ignore-config -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
+- 音频来源：`python3 <skill>/scripts/downloader.py -f bestaudio -x --audio-format m4a`，别整段下载视频再抽音轨。
 - 只想核对某一段：`--start 720 --end 1080`。
 - **术语密集的视频先给前导提示**（零时间成本，源头减少谐音错字）：
 

@@ -60,8 +60,10 @@ class Files(unittest.TestCase):
 
     def test_fetch(self):
         self.env['PATH'] = str(self.root)+':'+self.env['PATH']
+        self.env['VIDEO_NOTES_YTDLP'] = str(self.root/'yt-dlp')
         for name, body in {
-            'yt-dlp':"""if [[ "$*" == *skip-download* ]]; then
+            'yt-dlp':"""if [[ "$*" == *--version* ]]; then echo 2026.10.26
+elif [[ "$*" == *skip-download* ]]; then
 echo '{"formats":[{"height":480},{"height":1080}],"subtitles":{"danmaku":[1]}}'
 else [[ "$*" == *height=1080* ]] && touch video.mp4 && echo video.mp4; fi""",
             'ffprobe':"""echo '{"streams":[{"codec_type":"video","width":'"$W"',"height":'"$H"',"duration":"90"}]}'""",

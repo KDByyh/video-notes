@@ -42,6 +42,7 @@ class Retest(unittest.TestCase):
         meta = dict(formats=[{'height':480},{'height':1080,'has_drm':True}],
                     subtitles={'danmaku':[1]},automatic_captions={'zh-Hans':[1]})
         with patch.object(hd_retest,'version',return_value='test'), \
+                patch.object(material.downloader,'checked',return_value=((), 'test')), \
                 patch.object(material,'remote',return_value=json.dumps(meta)) as remote:
             report = hd_retest.run(hd_retest.SAMPLE,self.root/'low',1080)
             remote.assert_called_once()

@@ -121,15 +121,18 @@ git clone https://github.com/KDByyh/video-notes.git \
 
 | 工具 | 用途 | 检查 |
 | --- | --- | --- |
-| `yt-dlp` | 下载视频/音频/字幕 | `yt-dlp --version` |
+| `yt-dlp` | 下载视频/音频/字幕 | `python scripts/downloader.py` |
 | `ffmpeg` + `ffprobe` | 抽帧、拼图、探测分辨率 | `ffmpeg -version` |
 | Python 3.10+ | 转写与合并脚本 | `python -V` |
 | `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python -c "import faster_whisper"` |
 | `Pillow` | 稳定帧和图片解码 | `python3 -c "from PIL import Image"` |
 
 ```bash
-pip install -r requirements.txt        # 安装转写依赖和 Pillow
+python -m pip install -r requirements.txt   # 包括下载器、转写和 Pillow
+python scripts/downloader.py                # 打印实际版本和可执行文件位置
 ```
+
+仅安装下载器可运行 `python -m pip install -r requirements-download.txt`。项目锁定本次实测的 2026.10.26，下载前检查精确版本。优先使用显式指定的 `VIDEO_NOTES_YTDLP` 可执行文件，其次是项目 `.venv` 中的 yt-dlp，最后使用 PATH。版本不同或缺失时退出 2。先检查实际调用路径，在对应环境安装锁定版本。本地视频和字幕不依赖下载器。
 
 ### 有 NVIDIA 显卡时再加一步
 

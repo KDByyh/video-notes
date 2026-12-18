@@ -6,7 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
-import shutil
+import downloader
 import subprocess
 import sys
 from urllib.parse import parse_qs, urlsplit
@@ -30,10 +30,8 @@ def local_id(path):
 
 
 def remote(url, *options, cwd=None):
-    if not shutil.which('yt-dlp'):
-        print('缺少 yt-dlp',file=sys.stderr)
-        raise SystemExit(2)
-    run = subprocess.run(['yt-dlp','--ignore-config','--no-playlist','--no-overwrites',
+    command, _ = downloader.checked()
+    run = subprocess.run([*command,
                           *options,'--',url],cwd=cwd,capture_output=True,encoding='utf8',errors='replace')
     if run.returncode:
         raise ValueError('匿名探测或下载失败，可重试或改用本地文件')
@@ -80,7 +78,8 @@ def probe(locator):
                         if tracks and name.lower() != 'danmaku'
                         and re.fullmatch(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*', name)})
     part = int(parse_qs(urlsplit(url).query).get('p',['1'])[0])
-    return dict(url=url,kind='anonymous',title=public_title(data.get('title') or ''),part=part,
+    return dict(url=url,kind='anonymous',yt_dlp_version=downloader.checked()[1],
+                title=public_title(data.get('title') or ''),part=part,
                 bvid=urlsplit(url).path.split('/video/')[-1].split('/')[0] if '/video/' in url else '',
                 levels=levels,subtitle_source=subs,subtitle_languages=languages,
                 danmaku=bool((data.get('subtitles') or {}).get('danmaku')))

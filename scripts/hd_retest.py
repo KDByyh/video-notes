@@ -10,6 +10,7 @@ import sys
 
 from PIL import Image
 
+import downloader
 import material
 from refetch import frame
 import task
@@ -20,7 +21,9 @@ POINT = 2764
 
 
 def version(tool):
-    option = '--version' if tool == 'yt-dlp' else '-version'
+    if tool == 'yt-dlp':
+        return downloader.checked()[1]
+    option = '-version'
     return subprocess.check_output([tool,option],text=True,stderr=subprocess.DEVNULL).splitlines()[0]
 
 
@@ -69,6 +72,10 @@ def run(locator, work, level):
                   decoded=None,status='error',stage='dependencies')
     try:
         report['status'] = verify(locator,work,level,report)
+    except SystemExit as error:
+        if error.code != 2:
+            raise
+        report['status'] = 'dependencies_failed'
     except material.Decision:
         report['status'] = 'selection_required'
     except KeyboardInterrupt:
@@ -101,4 +108,4 @@ if __name__ == '__main__':
         print('已解码，仍需核对画面内容和原生清晰度。',file=sys.stderr)
         sys.exit(0)
     print('已停止，未确认可用高清片源。可另选本地原片或暂停。',file=sys.stderr)
-    sys.exit({'cancelled':130,'level_unavailable':3,'selection_required':3}.get(status,4))
+    sys.exit({'dependencies_failed':2,'cancelled':130,'level_unavailable':3,'selection_required':3}.get(status,4))
