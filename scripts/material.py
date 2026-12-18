@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -66,7 +67,7 @@ def probe(locator):
         info.update(inspect(path))
         return dict(info,levels=[info['height']],subtitle_source='embedded' if info['embedded'] else 'none')
     url = public_url(locator)
-    data = json.loads(remote(locator,'--skip-download','-J'))
+    data = json.loads(remote(locator,'--skip-download','--simulate','--write-subs','--write-auto-subs','-J'))
     if data.get('_type') in ('playlist','multi_video'):
         raise Decision('请指定目标分集')
     levels = sorted({f['height'] for f in data.get('formats',[]) if f.get('height')
@@ -74,10 +75,15 @@ def probe(locator):
     def available(k):
         return any(v for name,v in (data.get(k) or {}).items() if name.lower()!='danmaku')
     subs = 'platform' if available('subtitles') else 'automatic' if available('automatic_captions') else 'none'
+    languages = sorted({name for k in ('subtitles','automatic_captions')
+                        for name, tracks in (data.get(k) or {}).items()
+                        if tracks and name.lower() != 'danmaku'
+                        and re.fullmatch(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*', name)})
     part = int(parse_qs(urlsplit(url).query).get('p',['1'])[0])
     return dict(url=url,kind='anonymous',title=public_title(data.get('title') or ''),part=part,
                 bvid=urlsplit(url).path.split('/video/')[-1].split('/')[0] if '/video/' in url else '',
-                levels=levels,subtitle_source=subs)
+                levels=levels,subtitle_source=subs,subtitle_languages=languages,
+                danmaku=bool((data.get('subtitles') or {}).get('danmaku')))
 
 
 def decide(info, target, choice, work=None):
@@ -91,7 +97,11 @@ def decide(info, target, choice, work=None):
 
 
 def acquire(locator, work, target, choice, keep=False, level=None, pending=False):
-    info = probe(locator)
+    return acquire_probed(locator,probe(locator),work,target,choice,keep,level,pending)
+
+
+def acquire_probed(locator, metadata, work, target, choice, keep=False, level=None, pending=False):
+    info = metadata.copy()
     info.update(requested_height=target,choice=choice,
                 fetched_at=datetime.datetime.now().isoformat(timespec='seconds'))
     if choice=='text':

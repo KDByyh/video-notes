@@ -9,7 +9,7 @@ import sys
 def duration(src):
     data = json.loads(subprocess.check_output([
         'ffprobe','-v','error','-select_streams','v:0','-show_entries',
-        'stream=duration,start_time:format=duration','-of','json',src]))
+        'stream=duration,start_time:format=duration','-of','json',src],stderr=subprocess.DEVNULL))
     stream = data['streams'][0]
     if stream.get('duration'):
         return float(stream['duration'])

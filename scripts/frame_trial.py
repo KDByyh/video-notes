@@ -1,6 +1,7 @@
 """Create a read-only comparison set, separate from any published article."""
 import argparse
 import json
+import os
 import sys
 from PIL import Image, ImageOps
 
@@ -42,7 +43,7 @@ def trial(locator, work, level, times, width, extra):
 if __name__=='__main__':
     p = argparse.ArgumentParser()
     p.add_argument('locator')
-    p.add_argument('work',type=task.safe)
+    p.add_argument('work',type=lambda path:task.safe(os.path.abspath(path)))
     p.add_argument('--preview-level',required=True,type=int)
     p.add_argument('--seconds',nargs=4,type=int,default=[418,921,1808,2764])
     p.add_argument('--width',type=int,default=760)
