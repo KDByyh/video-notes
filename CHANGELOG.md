@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-19 · V4.2 / 2c 独立学习记录与统计
+
+- [learning.py](scripts/learning.py) 接入 [progress 与 stats](references/library.md#学习记录与统计)。按稳定 note_id 写 Learning 下的独立 Markdown，兼容旧 YAML。状态可回退，收藏、阅读时间、批注及问题均显式更新。默认查询不显示私人文本。按状态、领域、收藏数、待解决问题数和最近阅读汇总。原稿、发布摘要、任务队列与 SQLite 不写入学习数据。
+- 首次 test_read_only_and_legacy 因 progress 未注册失败。新增 test_stale_source 复现手改原稿后仍能写学习记录，修复为复核当前文章与索引指纹，并检查记录来源。验证两个进程持相同指纹时一个成功、一个冲突，手写区与未知字段保留，模拟替换失败后旧记录不变，队列与学习状态双向隔离。
+- 使用 `python3 -m unittest discover -s tests -p 'test_模块名.py' -v` 复验 learning、library、metadata、publish、queue，各通过 12、11、8、9、6 项。AGENTS 语法检查、全量 96 项含 90 秒合成片与 SELFTEST 5/5 通过，无跳过。
+- 证据 `../视频总结/V4.2-验收/2c-RgunWYNh/` 含 regression.log、迁移后库、before/after、conflict、checks 及 privacy0～2 JSON。三篇合成笔记、两个领域，迁移重建后六个公开文件和学习记录摘要一致。私人批注、手写区、问题原文均未命中检索，未出现在重建的 SQLite 字节中。未测真实用户库、大规模、跨平台、在线下载、ASR 或真人学习效果。下一项 V4.3 / 3a。远端 main 未获写入授权，待推范围用 `git log --oneline @{u}..HEAD` 核对。
+
 ## 2026-12-19 · V4.2 / 2b 本地索引与发布联调
 
 - 新增 [库命令](scripts/library.py)、[SQLite 索引](scripts/library_index.py)及[操作指南](references/library.md)。支持 init、scan --dry-run、index、rebuild、find-source、search、show、related。显式选择库和笔记子目录。按指纹更新变更项，临时副本校验后原子替换。中文三字片段探测与规范化子串回退均有覆盖。

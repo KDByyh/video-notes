@@ -5,6 +5,7 @@ import sqlite3
 import sys
 
 import library_index as index
+import learning
 import task
 
 
@@ -17,7 +18,29 @@ def run(a):
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
         return lib.update(a.op=='rebuild', getattr(a,'no_fts',False))
+    if a.op == 'progress':
+        return learning.progress(lib, a)
+    if a.op == 'stats':
+        return learning.stats(lib, a.limit)
     return lib.query(a.op,a.value,getattr(a,'chapter',None),a.limit,a.length)
+
+
+def print_learning(result):
+    if 'recent' in result:
+        print(f"共 {result['count']} 篇，收藏 {result['favorites']} 篇，待解决问题 {result['open_questions']} 个")
+        for name, key in [('阅读状态', 'statuses'), ('领域', 'domains')]:
+            print(name, ' / '.join(f'{k} {v}' for k, v in result[key].items()) or '暂无')
+        print('最近阅读' if result['recent'] else '尚无阅读时间记录')
+        for item in result['recent']:
+            print(item['last_read'], item['title'], item['note_id'])
+        return
+    print(result['note_id'], result['status'], '已收藏' if result['favorite'] else '未收藏')
+    print('最近阅读', result['last_read'] or '未记录', '待解决问题', result['open_questions'])
+    print('临时标识，仅供查阅' if result['provisional'] else '指纹 ' + result['fingerprint'])
+    if result.get('body'):
+        print(result['body'])
+    for i, item in enumerate(result.get('questions', []), 1):
+        print(i, '已解决' if item['resolved'] else '待解决', item['text'])
 
 
 def main():
@@ -29,6 +52,19 @@ def main():
     sub.add_parser('scan').add_argument('--dry-run',action='store_true',required=True)
     sub.add_parser('index')
     sub.add_parser('rebuild').add_argument('--no-fts',action='store_true')
+    progress = sub.add_parser('progress',help='查看或显式更新学习记录')
+    progress.add_argument('note_id')
+    progress.add_argument('--status',choices=learning.STATES)
+    progress.add_argument('--favorite',action=argparse.BooleanOptionalAction)
+    read = progress.add_mutually_exclusive_group()
+    read.add_argument('--touch',action='store_true',help='记录当前阅读时间')
+    read.add_argument('--last-read',help='带时区的 ISO 8601 阅读时间')
+    progress.add_argument('--comment',help='追加个人批注')
+    progress.add_argument('--question',help='追加待解决问题')
+    progress.add_argument('--resolve',type=int,help='标记第 N 个问题已解决')
+    progress.add_argument('--private',action='store_true',help='显示私人批注和问题')
+    progress.add_argument('--if-match',help='仅在学习记录指纹一致时写入')
+    sub.add_parser('stats',help='汇总学习记录').add_argument('--limit',type=int,default=5)
     for op in ('search','find-source','show','related'):
         q = sub.add_parser(op)
         q.add_argument('value')
@@ -50,6 +86,8 @@ def main():
         result = dict(error=str(exc))
     if a.json:
         print(json.dumps(dict(result,ok=not code,code=code),ensure_ascii=False))
+    elif not code and a.op in ('progress', 'stats'):
+        print_learning(result)
     else:
         for row in result.pop('results',[]):
             print(row['title'],row['path'],row['note_id'],row['chapter'],row['time'] or '')

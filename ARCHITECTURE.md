@@ -1,6 +1,6 @@
 # video-notes 技术架构
 
-2026-12-19 实施补充见 [v4.0 计划 §3](V4-PLAN.md)。新库拟将可变学习记录与只读发布目录分开，旧 YAML 状态兼容读取。私有转写继续存于成品外。以下早期布局示例不代表当前接口。
+2026-12-19 实施补充见 [v4.0 计划 §3](V4-PLAN.md)。新库已将可变学习记录与只读发布目录分开，旧 YAML 状态兼容读取。私有转写继续存于成品外。以下早期布局示例不代表当前接口。
 
 2026-12-17 · 当前基线 `3d59832` · 需求与验收见 [PRD](PRD.md)
 
@@ -61,7 +61,8 @@ KnowledgeBase/
     images/              # 精选截图
     source.json          # 来源与处理信息
     frames_index.txt     # 帧号和时间映射
-    transcript.jsonl     # 可选，按时间检索的转写片段
+    publication.json     # 发布摘要与任务标识
+  Learning/<note_id>.md  # 可选，单篇私人学习记录
   Domains/ Topics/ Concepts/    # 可选的领域、专题、概念笔记
   .video-notes/
     config.json          # 用户选择的路径与保留策略
@@ -96,6 +97,12 @@ status: unread
 [metadata.py](scripts/metadata.py) 从公开链接或本地 SHA-256 解析来源。默认分集为 p1，未识别的来源写 null。task 在建暂存目录时分配 UUID，重试沿用。publish 在计算清单哈希前写入文件头，publication.json 同时记录 note_id 与 source_id。修订通过 revision_of 指向前版 ID，未映射且无 ID 的单篇旧稿使用 legacy- 加原 Markdown 的 SHA-256 作为版本引用，仅在同一来源内定位，不作来源键。
 
 单篇预览交叉核对文件头、source.json、publication.json 与可选映射。显式确认才在库内写入 .video-notes/mappings/<相对路径的 SHA-256>.json，记录相对路径、文件摘要及两个标识。整库移动不影响相对路径。原文件变化时报冲突，单篇目录改名后，只有原路径消失、来源可独立确定、文件摘要相同且候选唯一时才恢复旧映射。
+
+### 独立学习记录
+
+[learning.py](scripts/learning.py) 按稳定 note_id 读写库根下的单篇 Markdown。文件头版本 1 保存 note_id、source_id、status、favorite、last_read 和 questions。每条问题包含 text、resolved，按追加顺序编号。批注追加到 Markdown 正文，保留手写区。状态、收藏和最近阅读逐字段优先读学习记录，再读旧稿 YAML，缺省为 unread、未收藏、无时间。阅读时间仅显式记录，统一为 UTC。统计基于索引中的笔记集合和当前 Markdown，不将批注及问题写进 SQLite。
+
+写入核对当前笔记与索引指纹、来源和学习记录版本。--if-match 支持跨命令检查，取值为学习文件 SHA-256 或 missing。写者和索引更新共用文件锁，持锁复核原稿及学习文件，首次写入拒绝覆盖，后续同目录原子替换并回读。外部编辑器不参与该锁，避免同时保存。冲突保留待核对的文件。单篇迁移需保留稳定 ID 和对应学习文件。
 
 ### L3 原始证据
 

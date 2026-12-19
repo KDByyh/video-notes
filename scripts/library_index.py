@@ -75,6 +75,10 @@ def strings(fields, name):
     return sorted(set(v.strip() for v in values if v.strip()))
 
 
+def fingerprint(digest, sid, nid):
+    return hashlib.sha256(json.dumps([digest, sid, nid]).encode()).hexdigest()
+
+
 def document(note, root, prior, old):
     raw = note.read_bytes()
     fields, body = metadata.split(raw.decode('utf8'))
@@ -86,11 +90,11 @@ def document(note, root, prior, old):
     # Provisional keys never authorize writing a mapping or claiming a source.
     nid = identity['note_id'] or 'draft-' + hashlib.sha256(
         ((sid or '')+digest).encode()).hexdigest()
-    fingerprint = hashlib.sha256(json.dumps([digest, sid, nid]).encode()).hexdigest()
+    signature = fingerprint(digest, sid, nid)
     path = note.relative_to(root).as_posix()
-    doc = dict(note_id=nid, source_id=sid, path=path, fingerprint=fingerprint,
+    doc = dict(note_id=nid, source_id=sid, path=path, fingerprint=signature,
                provisional=not identity['note_id'])
-    if old.get(path) != fingerprint:
+    if old.get(path) != signature:
         sections = list(chapters(body))
         title = fields.get('title') or sections[0][0]
         if not isinstance(title,str):

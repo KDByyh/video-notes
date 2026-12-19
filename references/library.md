@@ -39,3 +39,29 @@ search 匹配标题、标签、概念、别名或正文，返回相对路径、�
 2. 用 task.py stage 指定库的公开笔记目录下全新目标。运行 `bash scripts/assemble-notes.sh WORK "$STAGE" --library "$LIB"`。PUBLISHED 或 REUSED 表示成品已发布或通过复验，INDEXED 表示索引更新成功。队列仍按内容核对和原目标是否完成决定 done。
 3. 索引失败保留成品，查看警告和 .video-notes/rebuild.pending。排除冲突后单独运行 `python3 scripts/library.py --library "$LIB" rebuild`，不要重新下载或发布。保留 config.json 和 mappings，重建只替换 index.sqlite。临时库需要额外磁盘空间。
 4. SQLite 启用 FTS5 且中文三字片段探测通过时加速长词搜索，短词或缺少能力时回退规范化子串匹配。可用 `rebuild --no-fts` 强制回退。索引包含可读正文，请同笔记一起保护。
+
+## 学习记录与统计
+
+先用 search 或 find-source 确定唯一一篇，再将下例的 NOTE_ID 换成完整的 note_id。只有明确要求记录或更改时才写入。临时 ID 可查阅，写入前先按上文确认来源映射并更新索引。
+
+```bash
+# 只读，返回当前记录的 fingerprint，尚无记录时为 missing
+python3 scripts/library.py --library "$LIB" --json progress NOTE_ID
+
+# 首次写入示例，若已有记录请使用刚读到的指纹
+python3 scripts/library.py --library "$LIB" progress NOTE_ID --if-match missing \
+  --status reading --favorite --touch --question "合并前如何核对空值？"
+
+# 以下操作按用户意图单独选择
+python3 scripts/library.py --library "$LIB" progress NOTE_ID --comment "复习时先独立做一遍。"
+python3 scripts/library.py --library "$LIB" progress NOTE_ID --private
+python3 scripts/library.py --library "$LIB" progress NOTE_ID --resolve 1
+python3 scripts/library.py --library "$LIB" progress NOTE_ID --status done --no-favorite
+python3 scripts/library.py --library "$LIB" stats --limit 5
+```
+
+- 阅读状态可在 unread、reading、done 之间双向切换，和队列处理状态独立。只读、收藏、批注、改状态都不会自动更新阅读时间。--touch 记录当前时间，补录用 `--last-read "2026-12-18T18:30:00+08:00"`，保存和显示统一为 UTC。
+- 默认展示状态、收藏、最近阅读、待解决问题数和指纹。--private 显示单篇批注、手写区及问题原文。问题编号从 1 开始，标为已解决仍保留原文和编号。依赖上一次读取的操作请带 --if-match 和当时的指纹，尤其是按编号解决问题。冲突退出 3，重新读取并核对差异后再修改。
+- stats 对已索引的笔记汇总阅读状态、领域、收藏数与待解决问题数。最近阅读默认显示 5 条，可选 1～50 条。手动增删改正文、移动单篇后先运行 index。学习记录的改动直接生效。
+- 私人记录在库根的 `Learning/<note_id>.md`，独立于发布目录。请备份该目录和 .video-notes/mappings，重建索引无法找回被删除的学习记录。迁移时整库移动。正文下方可手写，更新保留现有手写文本和未知 YAML 字段值，文件头注释及排版可能变化。
+- 学习记录使用本地明文。分享单篇只分享对应的公开笔记目录，检查同步范围。命令行参数可能出现在终端历史中，敏感批注可直接在学习记录正文中填写。默认不将私人内容加入搜索或跨片回答。
