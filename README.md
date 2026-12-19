@@ -1,6 +1,6 @@
 # video-notes
 
-[v4.0 开发计划](V4-PLAN.md)已建立，已提供本地知识库和可选 Obsidian 导出。已支持单篇分段追问，跨片综合仍在规划中。
+[v4.0 开发计划](V4-PLAN.md)已建立，已提供本地知识库和可选 Obsidian 导出。支持单篇分段追问、跨片引用核对和收藏学习路线。
 
 开发接手从 [PROJECT-STATUS](PROJECT-STATUS.md) 开始，查阅[长期决策](DECISIONS.md)和[仓库规则](AGENTS.md)。
 
@@ -263,6 +263,8 @@ python3 scripts/library.py --library "知识库" search "合并数据"
 使用 Python 标准库 SQLite。按[知识库指南](references/library.md)映射现有目录、查重、查看章节和重建。给组装脚本显式传 --library 才在发布后更新索引。
 
 要查某个操作出自哪一节，先用 `search "连接" --per-note --limit 3`，再用 `followup NOTE_ID --chapter 1` 核对。详见[单篇分段追问](references/followup.md)，包含私有转写、来源失效和证据冲突的处理。
+
+按[跨片比较与路线指南](references/synthesis.md)用 compare 核对多篇结论的出处。运行 `python3 scripts/library.py --library "知识库" route` 预览收藏的学习顺序、已读课程与前置缺口。
 
 按照[通用 Markdown 导航](references/library.md#通用-markdown-导航)确认领域、专题及概念别名。更新索引后，运行 `python3 scripts/library.py --library "知识库" navigate --dry-run` 预览，确认后改用 `--apply`。打开 `知识库/Navigation/index.md` 即可离线浏览。旧版索引首次运行 index 时自动重建。
 

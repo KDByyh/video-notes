@@ -1,8 +1,8 @@
 # video-notes 项目交接入口
 
-更新于 2026-12-19 · **v4.0 产品化，V4.4 / 4a 已验收，下一项 4b** · 上批提交 `455ce06`
+更新于 2026-12-19 · **v4.0 产品化，V4.4 / 4b 已验收，下一项 5a** · 上批提交 `5e34e3a`
 
-**下一项**　按 [主计划 §5](V4-PLAN.md) 开始 V4.4 / 4b 跨片对比与学习路线。先写三篇合成笔记的隔离测试。复用按篇检索和单章取证，逐项保留共同点、差异、前提、冲突和新增信息的路径、章节及可用时间。按收藏、学习状态与前置关系建议顺序，缺失或循环时说明依据。默认只读，明确要求保存才写入。
+**下一项**　按 [主计划 §6](V4-PLAN.md) 开始 V4.5 / 5a 整合。先为只入队、显式处理、检索、追问、学习记录和知识库管理写入口与引用检查。把 SKILL.md 收成短入口，按需加载 references，核对解释器、相对路径、命令、退出状态与失败恢复。明确总结意图可直接处理，其他队列项不动。确保技能无需开发文档即可使用。5b 再做独立打包、迁移与端到端验收，不覆盖已安装技能或发布到外部。
 
 ## 新对话直接发送
 
@@ -10,7 +10,7 @@
 
 1. 共享工作区下先进入 `video-notes/`。读[仓库规则](AGENTS.md)、[长期决策](DECISIONS.md)、[当前主计划](V4-PLAN.md)。背景按需读 [PRD](PRD.md) 与 [ARCHITECTURE](ARCHITECTURE.md)。用户最新指令优先。开发会话不需要加载全部媒体、原稿或历史计划。
 2. 运行 `git status -sb`、`git log -5 --oneline`，检查未提交文件和当前进度。若实际代码已领先，复验后更新本页，不重复开发。先执行当前工作包的专项测试，再按 AGENTS 全量回归。
-3. 4a 已提供[单篇分段追问](references/followup.md)，只按显式时间窗取回私有证据。3b GUI 局部关系图待人工核验，不阻塞 4b。保留 1c 发布前内容核对，不启动新的选帧对照。
+3. 4b 已提供[跨片比较与收藏路线](references/synthesis.md)，与[单篇追问](references/followup.md)一并纳入 5a。3b GUI 局部关系图待人工核验。保留 1c 发布前内容核对，不启动新的选帧对照。
 
 ## 当前执行清单
 
@@ -25,8 +25,9 @@
 | V4.3 / 3a | 已完成 | 领域隔离、概念别名、相对链接、手改保护，见最近记录 |
 | V4.3 / 3b | 文件验收完成 | 新旧 Vault、退出与手改保护已通过，GUI 未测 |
 | V4.4 / 4a | 已完成 | 按篇候选、单章分页与私有证据核对，见最近记录 |
-| V4.4 / 4b | **下一项** | 跨片对比与学习路线，见 §5 |
-| V4.5 / 5a～5b | 待做 | SKILL 入口、独立安装包、迁移与端到端报告，见 §6 |
+| V4.4 / 4b | 已完成 | 跨片比较、收藏路线与显式保存，见最近记录 |
+| V4.5 / 5a | **下一项** | SKILL 短入口、按需加载和命令核对，见 §6 |
+| V4.5 / 5b | 待做 | 独立安装包、迁移与端到端报告，见 §6 |
 
 ## 已冻结的工作与风险
 
@@ -54,7 +55,13 @@
 
 完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
 
-**最近记录（2026-12-19 · V4.4 / 4a）** [按篇检索与追问](references/followup.md)、[脚本](scripts/followup.py)和[专项测试](tests/test_followup.py)已接入。search --per-note 每篇优先一处正文命中。followup 精确选章并验证当前原稿，默认不读转写。仅传 --archive 和 --range 后取相交片段，来源或分集冲突不返回转写。
+**最近记录（2026-12-19 · V4.4 / 4b）** [比较](scripts/comparison.py)、[路线](scripts/study_route.py)和[专项测试](tests/test_synthesis.py)已接入。compare 核对宿主结论的片段引用和覆盖范围，语义由宿主判断。route 默认只读，仅 --save 新建 Learning/Routes 下的私人快照。未读完且未收藏的前置课、缺失、多候选和循环均保留待核对。
+
+- 本地证据 `../视频总结/V4.4-验收/4b-LHQCb1iP/verified/`。check.py、checks.json、三篇对比.md、对比.json 及 迁移后的库/Learning/Routes/合并练习.md。三篇合成稿有五类主张，保留左连接与内连接的矛盾。10 个已有文件摘要不变，保存只新增路线。迁移后禁用 FTS 重建，比较和路线一致，三个相对链接可达。首次缺索引记录见 [CHANGELOG](CHANGELOG.md)。
+- regression.log 中 synthesis / followup / library / learning / navigation / obsidian / metadata / publish / queue 分别通过 19 / 18 / 11 / 12 / 14 / 10 / 8 / 9 / 6 项。按 AGENTS 语法检查、全量 157 项（含 90 秒合成片）与 SELFTEST 5/5 通过，无跳过。
+- 未测真实用户库、真实跨片学习效果、大规模、跨平台、GUI、在线下载或新 ASR。模型、选帧、九读及 B6.3 不变。远端 main 未获授权，保留本地提交。
+
+**上批记录（2026-12-19 · V4.4 / 4a）** [按篇检索与追问](references/followup.md)、[脚本](scripts/followup.py)和[专项测试](tests/test_followup.py)已接入。search --per-note 每篇优先一处正文命中。followup 精确选章并验证当前原稿，默认不读转写。仅传 --archive 和 --range 后取相交片段，来源或分集冲突不返回转写。
 
 - 本地证据 `../视频总结/V4.4-验收/4a-mBihgCGH/final/`。regression.log 为最终回归。check.py、checks.json 和同名场景 JSON 记录三篇合成笔记、两个领域、同名章节及模拟原片失效。13 个文件摘要不变。冲突.json 保留笔记的左连接和字幕的内连接，分集.json 返回空转写。复验入口与初次失败见 [CHANGELOG](CHANGELOG.md)。
 - followup / reading / library / learning / navigation / obsidian / metadata / publish / queue 分别通过 18 / 2 / 11 / 12 / 14 / 10 / 8 / 9 / 6 项。按 AGENTS 语法检查、全量 138 项（含 90 秒合成片）和 SELFTEST 5/5 通过，无跳过。

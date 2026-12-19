@@ -18,6 +18,12 @@ def run(a):
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
         return lib.update(a.op=='rebuild', getattr(a,'no_fts',False))
+    if a.op == 'compare':
+        from comparison import compare
+        return compare(lib, a)
+    if a.op == 'route':
+        from study_route import route
+        return route(lib, a.save)
     if a.op == 'followup':
         from followup import retrieve
         return retrieve(lib, a)
@@ -81,6 +87,14 @@ def main():
     follow.add_argument('--archive',help='用户指定的私有 JSONL')
     follow.add_argument('--range',dest='window',nargs=2,type=float,metavar=('START','END'))
     follow.add_argument('--source-unavailable',action='store_true',help='已知原片不可用')
+    compare = sub.add_parser('compare',help='按编号引用多篇笔记的章节片段')
+    compare.add_argument('--pick',action='append',required=True,nargs=3,
+                         metavar=('NOTE_ID','ORDINAL','OFFSET'),help='重复指定笔记、章节序号和字符偏移')
+    compare.add_argument('--point',action='append',default=[],nargs=3,
+                         metavar=('类别','引用序号','结论'),help='例如 冲突 1,2 行数不一致')
+    compare.add_argument('--length',type=int,default=360)
+    route = sub.add_parser('route',help='根据收藏、进度及前置要求建议顺序')
+    route.add_argument('--save',metavar='名称',help='在 Learning/Routes 新建 Markdown，默认只读')
     progress = sub.add_parser('progress',help='查看或显式更新学习记录')
     progress.add_argument('note_id')
     progress.add_argument('--status',choices=learning.STATES)
@@ -117,6 +131,14 @@ def main():
         result = dict(error=str(exc))
     if a.json:
         print(json.dumps(dict(result,ok=not code,code=code),ensure_ascii=False))
+    elif a.op == 'compare' and not code:
+        from comparison import display
+        display(result)
+    elif a.op == 'route' and not code:
+        from study_route import render
+        print(render(result))
+        if 'saved' in result:
+            print('已保存',result['saved'])
     elif a.op == 'followup' and not code:
         from followup import display
         display(result)

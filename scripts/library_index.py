@@ -114,6 +114,8 @@ def document(note, root, prior, old, rules):
     concepts = strings(fields,'concepts')
     taxonomy = rules.classify(doc, fields.get('domain'), strings(fields,'topics'), concepts)
     doc['taxonomy'] = json.dumps(taxonomy, ensure_ascii=False, sort_keys=True)
+    # Retain only these header fields for the in-memory route scan, never index them.
+    doc['route_fields'] = {k:fields[k] for k in ('prerequisites','status','favorite') if k in fields}
     if old.get(path) != (signature, doc['taxonomy']):
         sections = list(chapters(body))
         title = fields.get('title') or sections[0][0]

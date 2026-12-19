@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-19 · V4.4 / 4b 跨片比较与收藏路线
+
+- [跨片指南](references/synthesis.md)和 SKILL 入口增加 compare 与 route。逐条核对宿主提供的共同点、差异、前提、冲突和新增信息引用，提示同源与缺口。按前置 ID、同领域确认概念、收藏和进度安排顺序，待核对分支不阻塞独立课程。路线保存需显式 --save，拒绝覆盖和越界。私人批注与问题不进入结果。
+- 本地 `../视频总结/V4.4-验收/4b-LHQCb1iP/` 的 red.log 记录命令缺失时 11 项失败，first.log 为首次通过。独立验收首次 init 后漏建索引，route 按预期退出 2，见 missing-index.json。补 index 后复验，通过后又将前置 ID 提示改为课程名称和 ID，最终证据在 verified/。
+- 按 AGENTS 执行语法检查、全量 157 项与 SELFTEST PASS，专项 `python3 -m unittest discover -s tests -p test_synthesis.py -v` 通过 19 项。复验将 verified/check.py 复制到空白证据目录，在仓库根运行副本。三份合成笔记经检索、引用、路线预览与显式保存，10 个已有文件 SHA-256 不变。迁移后 rebuild --no-fts 结果一致，markdown-it-py 核对三条路线链接。宿主整理的 verified/三篇对比.md 另附原文定位。未验证真人收益和真实片源。
+
 ## 2026-12-19 · V4.4 / 4a 单篇分段追问
 
 - [单篇指南](references/followup.md)与 SKILL 入口接入 search --per-note 和 followup。复用 show、学习记录的原稿校验和 evidence.lookup。按章节分页，按显式时间窗核对来源、分集和相交转写。新存档保留来源文件中的 part 和 source_id。区分字幕、原始识别及处理文本。遇到未命中、重名、未知来源、存档缺失或损坏、原片失效和分集冲突时说明可用边界。
