@@ -1,5 +1,7 @@
 # video-notes
 
+[v4.0 开发计划](V4-PLAN.md)已建立，当前进入单篇交付修复。计划中的知识库和对话集成尚未交付。
+
 开发接手从 [PROJECT-STATUS](PROJECT-STATUS.md) 开始，查阅[长期决策](DECISIONS.md)和[仓库规则](AGENTS.md)。
 
 先看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
