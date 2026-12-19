@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-19 · V4.3 / 3b 可选 Obsidian 导出
+
+- 新增 [obsidian 子命令](references/obsidian.md)，复用 3a 的已确认关系与相对链接。显式选择独立 Vault 及子目录，先预览再按摘要确认。复制公开稿、引用 JPG 和导航。保护陌生文件、手改稿、Learning 及全局设置。退出只移除清单。新增[原创示例](examples/obsidian/Vault)和关系配置。
+- 初始 6 项因命令未实现失败，见 `../视频总结/V4.3-验收/3b-bcElizmr/red.log`。实现后扩至 9 项，全量 119 项通过。再加专用清单版本及同名 JSON 拒绝测试。按 AGENTS 运行语法检查及全量 120 项，含 90 秒合成片，无跳过，SELFTEST PASS。专项用 `python3 -m unittest discover -s tests -p test_obsidian.py -v`，10 项通过。
+- 该目录 final/regression.log 为最终结果。final/check.py 在空白证据目录运行，markdown-it-py 3.0.0 解析示例 3 页 5 条引用，退出后新旧库各 8 页 37 条引用均可达，Pillow 校验图片。两篇均双向链接唯一键，重复应用无写入差异，摘要见 final/checks.json。未连接桌面，未测 GUI、真实用户库和其他平台。
+
 ## 2026-12-19 · V4.3 / 3a 通用关系与离线导航
 
 - 新增 [领域与别名规则](scripts/relations.py)和[独立 Markdown 导航](scripts/navigation.py)。以 .video-notes/relations.json 记录确认的规范名、别名和按稳定 ID 指定的分类。保留原稿及原称，笔记别名和术语纠错表不用于概念合并。search、related、stats 使用索引中的分类。没有规则时 related 只列同领域同名候选。见[操作指南](references/library.md#通用-markdown-导航)。

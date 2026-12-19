@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "concepts": [
+    {"domain": "数据整理", "name": "唯一键", "aliases": ["唯一标识列"]}
+  ]
+}

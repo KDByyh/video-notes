@@ -18,6 +18,9 @@ def run(a):
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
         return lib.update(a.op=='rebuild', getattr(a,'no_fts',False))
+    if a.op == 'obsidian':
+        from obsidian import export
+        return export(lib, a)
     if a.op == 'navigate':
         from navigation import navigate
         return navigate(lib, a.apply)
@@ -59,6 +62,13 @@ def main():
     mode = nav.add_mutually_exclusive_group()
     mode.add_argument('--dry-run',action='store_true',help='仅预览（默认）')
     mode.add_argument('--apply',action='store_true',help='更新生成页，清理已失效且未手改的生成页')
+    vault = sub.add_parser('obsidian',help='预览导出到独立 Vault 或解除管理')
+    vault.add_argument('--vault',required=True,help='已有 Vault 根目录')
+    vault.add_argument('--folder',required=True,help='Vault 内的相对子目录')
+    vault.add_argument('--detach',action='store_true',help='仅移除导出清单，保留全部内容')
+    confirm = vault.add_mutually_exclusive_group()
+    confirm.add_argument('--dry-run',action='store_true',help='只读预览（默认）')
+    confirm.add_argument('--apply',metavar='TOKEN',help='按预览返回的 token 应用')
     progress = sub.add_parser('progress',help='查看或显式更新学习记录')
     progress.add_argument('note_id')
     progress.add_argument('--status',choices=learning.STATES)

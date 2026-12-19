@@ -118,7 +118,7 @@ def render(lib):
             note = ROOT/'Notes'/(nid+'.md')
             home.append('- '+link(HOME,note,doc['title'])+' · '+link(HOME,Path(doc['path']),'原稿'))
     pages[HOME] = '\n'.join(home).rstrip()+'\n'
-    return {page:encode(page,body.encode()) for page,body in pages.items()}, pending
+    return {page:encode(page,body.encode()) for page,body in pages.items()}, pending, docs
 
 
 def current(path):
@@ -155,7 +155,7 @@ def plan(lib, apply):
     base = task.safe(lib.root/ROOT)
     if lib.videos.relative_to(lib.root).parts[0].casefold() == ROOT.name.casefold():
         raise Conflict('导航与公开笔记目录重叠')
-    pages, pending = render(lib)
+    pages, pending, _ = render(lib)
     if len({p.as_posix().casefold() for p in pages}) != len(pages):
         raise Conflict('导航路径大小写冲突')
     existing = set()
