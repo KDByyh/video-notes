@@ -11,6 +11,26 @@ class Queue(unittest.TestCase):
     snapshot = Publication.snapshot
     cmd = Publication.cmd
     prepare = Publication.prepare
+    prepare_images = Publication.prepare_images
+
+    def check_incomplete(self, choice, kind):
+        note, records = self.prepare_images(choice, kind)
+        if choice == 'original':
+            records['images/2.jpg']['review'] = 'pending'
+        (note.parent/'images.json').write_text(json.dumps(records))
+        self.cmd('queue.py','add','test')
+        self.cmd('assemble-notes.sh','work',note.parent)
+        receipt = json.loads((self.root/'out/publication.json').read_text())
+        self.assertFalse(receipt['original_complete'])
+        self.cmd('queue.py','done','1','--out','out',code=1)
+        rows = json.loads(self.cmd('queue.py','list','--all','--json'))
+        self.assertEqual(rows[0]['status'], 'pending')
+
+    def test_pending_review(self):
+        self.check_incomplete('original', 'explainer')
+
+    def test_preview(self):
+        self.check_incomplete('preview', 'tutorial')
 
     def start(self,*args):
         from test_files import S

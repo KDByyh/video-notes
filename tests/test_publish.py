@@ -1,4 +1,5 @@
 import json
+from test_quality import illustrated
 from test_files import Files as _Files
 from pathlib import Path
 import unittest
@@ -19,6 +20,28 @@ class Publication(unittest.TestCase):
         note = s/name
         note.write_text('# title\n## a\n## b\n## c\n')
         return note
+
+    def prepare_images(self, choice='original', kind='tutorial'):
+        note = self.prepare('index.md')
+        work = self.root/'work'
+        (work/'plan.json').write_text(self.cmd('plan.py','quick',kind,'--choice',choice,
+                                               '--reason','只需两张'))
+        return note, illustrated(note, work)
+
+    def test_missing_record_retry(self):
+        note, records = self.prepare_images()
+        args = ['assemble-notes.sh', 'work', note.parent]
+        self.cmd('queue.py','add','test')
+        metadata = note.parent/'images.json'
+        for partial in ({}, {'images/1.jpg':records['images/1.jpg']}):
+            metadata.write_text(json.dumps(partial))
+            self.assertIn('images/2.jpg', self.cmd(*args, code=1))
+            self.assertFalse((note.parent/'publication.json').exists())
+            self.assertFalse((self.root/'out').exists())
+            self.cmd('queue.py','done','1','--out','out',code=1)
+        metadata.write_text(json.dumps(records))
+        self.cmd(*args)
+        self.cmd('queue.py','done','1','--out','out')
 
     def test_publish(self):
         note = self.prepare('index.md')
