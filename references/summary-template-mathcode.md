@@ -4,7 +4,7 @@
 每一条公式和每一段代码都要有可验证的锚点。
 
 配套脚本：
-- 抽帧用 `MODE=stable`（定格画面，不是推导中间态）
+- 计划自动选择 stable，必须回看确认版面写完
 - 认不清就 `scripts/crop-zoom.sh` 裁切放大
 - 誊写完成后必须跑 `scripts/verify-code.py` 校验
 
@@ -69,8 +69,8 @@ $$
 4. **代码只从画面抄**，抄完立刻：
 
    ```bash
-   python scripts/verify-code.py NOTES.md      # 全部块
-   python scripts/verify-code.py NOTES.md --lang python
+   "$PY" "$S/verify-code.py" "$NOTE" --strict      # 全部块
+   "$PY" "$S/verify-code.py" "$NOTE" --lang python
    ```
 
    校验失败先回查并修正，无法核实时仅描述用途、时间与缺口。语法、语义和实跑结果分别报告。

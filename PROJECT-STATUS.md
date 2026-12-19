@@ -1,8 +1,8 @@
 # video-notes 项目交接入口
 
-更新于 2026-12-19 · **v4.0 产品化，V4.4 / 4b 已验收，下一项 5a** · 上批提交 `5e34e3a`
+更新于 2026-12-19 · **v4.0 产品化，V4.5 / 5a 已验收，下一项 5b** · 上批提交 `23336f1`
 
-**下一项**　按 [主计划 §6](V4-PLAN.md) 开始 V4.5 / 5a 整合。先为只入队、显式处理、检索、追问、学习记录和知识库管理写入口与引用检查。把 SKILL.md 收成短入口，按需加载 references，核对解释器、相对路径、命令、退出状态与失败恢复。明确总结意图可直接处理，其他队列项不动。确保技能无需开发文档即可使用。5b 再做独立打包、迁移与端到端验收，不覆盖已安装技能或发布到外部。
+**下一项**　按 [主计划 §6](V4-PLAN.md) 开始 V4.5 / 5b 独立打包与发布候选验收。先写隔离测试，核对版本、依赖、运行文件清单与摘要，排除开发资料、队列、凭据、缓存、环境、模型及运行产物。验证干净目录安装、跨工作区使用、更新、旧库预览、回退与卸载。隔离队列投递 30 条、选择 3 条，保留其余 27 条和已有库副本。分别记录本地、远程、字幕、CPU ASR、CUDA、跨平台、GUI 和真人试读的实测或未测。未满足发布条件时保留开发版。不要覆盖已安装技能或擅自发布。
 
 ## 新对话直接发送
 
@@ -10,7 +10,7 @@
 
 1. 共享工作区下先进入 `video-notes/`。读[仓库规则](AGENTS.md)、[长期决策](DECISIONS.md)、[当前主计划](V4-PLAN.md)。背景按需读 [PRD](PRD.md) 与 [ARCHITECTURE](ARCHITECTURE.md)。用户最新指令优先。开发会话不需要加载全部媒体、原稿或历史计划。
 2. 运行 `git status -sb`、`git log -5 --oneline`，检查未提交文件和当前进度。若实际代码已领先，复验后更新本页，不重复开发。先执行当前工作包的专项测试，再按 AGENTS 全量回归。
-3. 4b 已提供[跨片比较与收藏路线](references/synthesis.md)，与[单篇追问](references/followup.md)一并纳入 5a。3b GUI 局部关系图待人工核验。保留 1c 发布前内容核对，不启动新的选帧对照。
+3. 5a 已完成[短入口](SKILL.md)与[运行引用测试](tests/test_entrypoint.py)。5b 可复用隔离测试方法，不能把源码副本当作安装包验收。保留 1c 内容核对、默认选帧、九读与 B6.3 冻结状态。
 
 ## 当前执行清单
 
@@ -26,8 +26,8 @@
 | V4.3 / 3b | 文件验收完成 | 新旧 Vault、退出与手改保护已通过，GUI 未测 |
 | V4.4 / 4a | 已完成 | 按篇候选、单章分页与私有证据核对，见最近记录 |
 | V4.4 / 4b | 已完成 | 跨片比较、收藏路线与显式保存，见最近记录 |
-| V4.5 / 5a | **下一项** | SKILL 短入口、按需加载和命令核对，见 §6 |
-| V4.5 / 5b | 待做 | 独立安装包、迁移与端到端报告，见 §6 |
+| V4.5 / 5a | 已完成 | 短入口、运行引用、跨工作区与隔离试用，见最近记录 |
+| V4.5 / 5b | **下一项** | 独立安装包、迁移与端到端报告，见 §6 |
 
 ## 已冻结的工作与风险
 
@@ -55,7 +55,13 @@
 
 完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
 
-**最近记录（2026-12-19 · V4.4 / 4b）** [比较](scripts/comparison.py)、[路线](scripts/study_route.py)和[专项测试](tests/test_synthesis.py)已接入。compare 核对宿主结论的片段引用和覆盖范围，语义由宿主判断。route 默认只读，仅 --save 新建 Learning/Routes 下的私人快照。未读完且未收藏的前置课、缺失、多候选和循环均保留待核对。
+**最近记录（2026-12-19 · V4.5 / 5a）** [SKILL](SKILL.md) 从 281 行收至 40 行。裸链接只投递，明确总结直接制作，批次逐项认领。按需进入[队列](references/queue.md)、[单篇制作](references/production.md)、[字幕与转写](references/speech.md)及知识库分支。独立 Bash 会话共用 runtime.sh，工作目录与技能目录分离。零图计划无图无图注时不再误报缺帧，仍保留画面未核实与原目标判断。
+
+- 证据 `../视频总结/V4.5-验收/5a-rSmZXaBC/`。独立验证/学员 工作区 内分集 p2 保持 pending，合成访谈 SRT 另行发布。最终隔离副本无开发文档，quick_validate 通过。verify.py 和 checks.json 记录 21 页 62 个本地引用、16 个文件复验前后摘要一致。首次失败见 [CHANGELOG](CHANGELOG.md)。
+- regression.log 中 entrypoint / queue / publish / quality / library / followup / synthesis / learning / obsidian 分别通过 8 / 6 / 9 / 7 / 11 / 18 / 19 / 12 / 10 项。按 AGENTS 完成语法检查、全量 165 项（含 90 秒合成片）与 SELFTEST 5/5，无跳过。下载器仅预检 2026.10.26。
+- 本批在 Linux 直接指定隔离副本入口，未验证宿主自动发现、正式安装或更新卸载、真实在线片源、新 ASR、GPU、跨平台、Obsidian GUI 与真人效果。未改全局技能或真实队列。远端 main 未获授权，保留本地提交。
+
+**上批记录（2026-12-19 · V4.4 / 4b）** [比较](scripts/comparison.py)、[路线](scripts/study_route.py)和[专项测试](tests/test_synthesis.py)已接入。compare 核对宿主结论的片段引用和覆盖范围，语义由宿主判断。route 默认只读，仅 --save 新建 Learning/Routes 下的私人快照。未读完且未收藏的前置课、缺失、多候选和循环均保留待核对。
 
 - 本地证据 `../视频总结/V4.4-验收/4b-LHQCb1iP/verified/`。check.py、checks.json、三篇对比.md、对比.json 及 迁移后的库/Learning/Routes/合并练习.md。三篇合成稿有五类主张，保留左连接与内连接的矛盾。10 个已有文件摘要不变，保存只新增路线。迁移后禁用 FTS 重建，比较和路线一致，三个相对链接可达。首次缺索引记录见 [CHANGELOG](CHANGELOG.md)。
 - regression.log 中 synthesis / followup / library / learning / navigation / obsidian / metadata / publish / queue 分别通过 19 / 18 / 11 / 12 / 14 / 10 / 8 / 9 / 6 项。按 AGENTS 语法检查、全量 157 项（含 90 秒合成片）与 SELFTEST 5/5 通过，无跳过。

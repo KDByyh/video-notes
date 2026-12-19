@@ -6,7 +6,7 @@
 
 ## 新库与已有库
 
-从项目根目录运行。下面用临时目录建一个空 Vault 和一份独立知识库。已有源库可跳过初始化，用自己的 LIB，参照[关系配置](library.md#通用-markdown-导航)确认概念后更新索引。已有 Vault 先在备份副本上试，把 VAULT 指向副本根，FOLDER 选库内专用子目录。两库不能互相包含。
+先按[入口](../SKILL.md#从当前工作区执行)初始化。下面用临时目录建一个空 Vault 和一份独立知识库。已有源库可跳过初始化，用自己的 LIB，参照[关系配置](library.md#通用-markdown-导航)确认概念后更新索引。已有 Vault 先在备份副本上试，把 VAULT 指向副本根，FOLDER 选库内专用子目录。两库不能互相包含。
 
 ```bash
 ROOT=$(mktemp -d)
@@ -14,16 +14,16 @@ LIB="$ROOT/知识库"
 VAULT="$ROOT/阅读库"
 FOLDER="课程/公开"
 mkdir "$VAULT"
-python3 scripts/library.py --library "$LIB" init
-cp -R examples/obsidian/Vault/Videos/. "$LIB/Videos/"
-cp examples/obsidian/relations.json "$LIB/.video-notes/"
-python3 scripts/library.py --library "$LIB" index
+"$PY" "$S/library.py" --library "$LIB" init
+cp -R "$SKILL/examples/obsidian/Vault/Videos/." "$LIB/Videos/"
+cp "$SKILL/examples/obsidian/relations.json" "$LIB/.video-notes/"
+"$PY" "$S/library.py" --library "$LIB" index
 ```
 
 每次导出都先预览。下面的 Bash 数组只在当前终端有效。
 
 ```bash
-export_cmd=(python3 scripts/library.py --library "$LIB" obsidian --vault "$VAULT" --folder "$FOLDER")
+export_cmd=("$PY" "$S/library.py" --library "$LIB" obsidian --vault "$VAULT" --folder "$FOLDER")
 "${export_cmd[@]}" --dry-run
 ```
 

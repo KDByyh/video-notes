@@ -1,6 +1,6 @@
 # 写作与交稿核对
 
-先看 WORK/plan.json。深度决定展开程度，类型决定核心内容。只读主类型对应的一份模板，混合片在相应章节补充次要内容。模板中的栏目按需选取，删掉空表、占位符和未经实际核实的页脚。
+先看 WORK/plan.json。深度决定展开程度，类型决定核心内容。只读主类型对应的一份模板，混合片在相应章节补充次要内容。保留一级标题，H1 与 H2 合计至少四个。模板中的栏目按需选取，删掉空表、占位符和未经实际核实的页脚。
 
 | depth | 读者需要 | 图文目标（允许范围） |
 | --- | --- | --- |
@@ -40,7 +40,7 @@
 图片用 pick-images.py 生成，相对引用如 `images/03-00-06-48-设置.jpg`，同一画面只放一次。图注如 `*06:48 设置页显示已保存（1080P）*`，按源高度标。
 
 ```bash
-python3 <skill>/scripts/check-notes.py "STAGE/index.md" --work WORK --budget-log WORK/readlog.txt
+"$PY" "$S/check-notes.py" "$NOTE" --work "$WORK" --budget-log "$WORK/readlog.txt"
 ```
 
 按实际文件名运行。修复 FAIL 后重检，逐条核对 WARN。文件 PASS 无法判断字段是否漏写、图片是否看清或读者能否复现。另报内容缺口与原目标完成状态。

@@ -1,18 +1,16 @@
 # video-notes
 
-[v4.0 开发计划](V4-PLAN.md)已建立，已提供本地知识库和可选 Obsidian 导出。支持单篇分段追问、跨片引用核对和收藏学习路线。
+把视频整理成带时间定位的 Markdown 笔记，可按需加入截图、建库检索、追问原话、比较多篇或按收藏安排学习。当前为 v4.0 开发版。
+
+使用时先看[技能入口](SKILL.md)。只发视频链接默认投递，明确要求总结就直接处理该片。已有笔记的查询不触发新片制作。
 
 开发接手从 [PROJECT-STATUS](PROJECT-STATUS.md) 开始，查阅[长期决策](DECISIONS.md)和[仓库规则](AGENTS.md)。
 
-先看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
+仅制作图文稿时查看[素材预检与画质验收](references/quality.md)。优先核对最难辨认的画面，再投入全片转写。教程的文件检查通过后仍须核对原生档位和逐图证据。仅文字降级用 `--choice text`，不要求图片。
 
 📚 [产品需求](PRD.md) · [技术架构](ARCHITECTURE.md) · [第一阶段修改方案](PHASE-A.md) · [阶段 B 方案](PHASE-B.md) · [B4 教程复现方案](B4-PLAN.md)（含规划中的能力） · [高清来源复查](B4-HD-RESULTS.md) · [B5 Excel 高清标杆计划](B5-EXCEL-BENCHMARK.md) · [B5.3～B6 九次读图与跨视频验证](B5-VALIDATION.md) · [B6.3 操作结果选帧实验](B6.3-RESULT-FRAMES.md)
 
-把 B 站（或任何 yt-dlp 支持的站点）的视频，变成一份**能直接读的 Markdown 笔记 + 看得清的关键截图**，并在收尾时删掉下载的音视频。
-
-一个 [DSH](https://github.com/deepseek-ai)（DeepSeek Harness）skill，纯本地运行：`yt-dlp` 下载、`ffmpeg` 抽帧、`faster-whisper` 转写（有 GPU 自动用 GPU），不依赖任何云服务。
-
----
+本地脚本处理文件、字幕、抽帧和索引。在线取材和首次下载模型需要网络。宿主可能把选中的文字和图片交给模型，处理前核对授权范围。
 
 ## 它解决什么问题
 
@@ -35,9 +33,9 @@
 | 科普 / explainer | 讲机制、讲原理、给数据 | 搞懂因果链 | `summary-template-explainer.md` |
 | 观点 / 评论 | 有明确主张，靠论证说服你 | 判断该不该信 | `summary-template-opinion.md` |
 | 访谈 / 播客 | 多人在说话，观点分散 | 知道谁说了什么 | `summary-template-interview.md` |
-| 数学 / 代码 | 有公式推导、代码逐行演示 | 公式能编译、代码能跑 | `summary-template-mathcode.md` |
+| 数学 / 代码 | 有公式推导、代码逐行演示 | 公式与代码的画面依据、检查结果和适用边界 | `summary-template-mathcode.md` |
 
-## 公式与代码：能精确捕捉，但只走画面这条路
+## 公式与代码的核对
 
 | 通道 | 能拿到什么 | 为什么不能只靠它 |
 | --- | --- | --- |
@@ -46,18 +44,7 @@
 | 站方字幕 | 更准的叙述稿 | 基本不含公式 |
 | UP 简介里的讲义/仓库 | 真正的原文 | 不是每支视频都有 |
 
-所以 `math-code` 档做了三件事：
-
-1. **稳定帧抽帧**（`MODE=stable`）：先用 scene 检测找版面变化，再在变化点之后 3 秒取帧，最后对比相邻两帧确认"已经定格"才保留——拿到的不是推导中间态。
-2. **裁切放大**（`crop-zoom.sh`）：整帧里下标只有 10 像素高，裁到公式区域再 2~3 倍 lanczos 放大，等于把有效分辨率提上去。
-3. **誊写后校验**（`verify-code.py`）：Python 走 `ast.parse`、bash 走 `bash -n`、JSON 走解析、JavaScript 走 `node --check`、LaTeX 查括号与 `\begin/\end` 配对。**"能编译"是这里唯一客观的精度门槛。**
-
-```bash
-MAXF=150 SETTLE=3 bash scripts/fetch-hd.sh "URL" WORK auto 1920 stable
-bash scripts/crop-zoom.sh WORK/frames/f_00012.jpg --info
-bash scripts/crop-zoom.sh WORK/frames/f_00012.jpg crop.png 120 380 780 300 3
-python scripts/verify-code.py NOTES.md --lang latex
-```
+math-code 计划强制使用 stable。定格候选仍须核对版面是否写完。小字可裁切放大，公式和代码按[对应模板](references/summary-template-mathcode.md)检查。语法检查不能证明语义或实际运行结果。
 
 ## 实测效果
 
@@ -101,15 +88,9 @@ python scripts/verify-code.py NOTES.md --lang latex
 | `v2.1` | 五类正文模板（教学/科普/观点/访谈/数学代码）、`MODE=stable` 稳定帧抽帧、`crop-zoom.sh` 裁切放大、`verify-code.py` 公式与代码校验 |
 | `v3.0` | 产物闭环——`check-notes.py` 自检器、真实抽帧时间戳 + `source.json`、`pick-images.py` 时间戳命名、`refetch.sh` 按需补图 |
 | `v3.1` | 准确率与边界——`--initial-prompt` 术语前导、术语表分领域包（`--domain`）、退出码语义化（低分辨率 `exit 3` 停下问人，不再静默降质） |
-| `v3.2` | 当前版：可维护性——`selftest.sh` 30 秒自证、读图预算可观测、`task-template.md` 长视频派单卡、`stable` 参数经验值 |
+| `v3.2` | 可维护性——`selftest.sh` 30 秒自证、读图预算可观测、`task-template.md` 长视频派单卡、`stable` 参数经验值 |
 
-```bash
-git checkout v1.0     # 看旧版
-git checkout main     # 回到最新
-git diff v3.1 v3.2    # 本批改了什么
-```
-
----
+当前开发与验收进度见 [PROJECT-STATUS](PROJECT-STATUS.md)。
 
 ## 安装
 
@@ -121,30 +102,30 @@ git clone https://github.com/KDByyh/video-notes.git \
 
 > 仓库默认私有，clone/push 需要 GitHub 账号登录（或 `gh auth login`）。
 
-依赖：
+以下仓库命令从项目根目录运行，使用 Python 3.10+。从其他工作区操作请按[环境初始化](SKILL.md#从当前工作区执行)使用技能绝对路径。
 
 | 工具 | 用途 | 检查 |
 | --- | --- | --- |
-| `yt-dlp` | 下载视频/音频/字幕 | `python scripts/downloader.py` |
+| `yt-dlp` | 下载视频/音频/字幕 | `python3 scripts/downloader.py` |
 | `ffmpeg` + `ffprobe` | 抽帧、拼图、探测分辨率 | `ffmpeg -version` |
-| Python 3.10+ | 转写与合并脚本 | `python -V` |
-| `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python -c "import faster_whisper"` |
+| Python 3.10+ | 转写与合并脚本 | `python3 -V` |
+| `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python3 -c "import faster_whisper"` |
 | `PyYAML>=6` | 发布与读取 YAML 文件头 | `python3 -c "import yaml"` |
 | `Pillow` | 稳定帧和图片解码 | `python3 -c "from PIL import Image"` |
 
 ```bash
-python -m pip install -r requirements.txt   # 包括下载器、转写、Pillow 和 PyYAML
-python scripts/downloader.py                # 打印实际版本和可执行文件位置
+python3 -m pip install -r requirements.txt   # 包括下载器、转写、Pillow 和 PyYAML
+python3 scripts/downloader.py                # 打印实际版本和可执行文件位置
 ```
 
-仅安装下载器可运行 `python -m pip install -r requirements-download.txt`。项目锁定本次实测的 2026.10.26，下载前检查精确版本。优先使用显式指定的 `VIDEO_NOTES_YTDLP` 可执行文件，其次是项目 `.venv` 中的 yt-dlp，最后使用 PATH。版本不同或缺失时退出 2。先检查实际调用路径，在对应环境安装锁定版本。本地视频和字幕不依赖下载器。
+仅安装下载器可运行 `python3 -m pip install -r requirements-download.txt`。项目锁定本次实测的 2026.10.26，下载前检查精确版本。优先使用显式指定的 `VIDEO_NOTES_YTDLP` 可执行文件，其次是项目 `.venv` 中的 yt-dlp，最后使用 PATH。版本不同或缺失时退出 2。先检查实际调用路径，在对应环境安装锁定版本。本地视频和字幕不依赖下载器。
 
 ### 有 NVIDIA 显卡时再加一步
 
 不用装完整 CUDA Toolkit，也不用改 PATH，装 pip 版运行库即可：
 
 ```bash
-pip install -r requirements-cuda.txt
+python3 -m pip install -r requirements-cuda.txt
 # = nvidia-cublas-cu12 + nvidia-cudnn-cu12 + cuda-runtime + cuda-nvrtc
 ```
 
@@ -168,47 +149,23 @@ pip install -r requirements-cuda.txt
 
 ## 使用
 
-### 在 DSH 里用（推荐）
+### 按请求选择入口
 
-把链接发过去，并点明 skill 名，避免和内置的视频总结 skill 抢：
-
-```
-用 video-notes 总结这个视频：https://www.bilibili.com/video/BVxxxxxxxxx/
-```
-
-可以追加要求：
-
-| 你说 | 效果 |
+| 你说 | 操作 |
 | --- | --- |
-| quick 过一遍 | 合并稿 + 章节骨架 + 5 张图，5~8 分钟 |
-| 这是软件演示，注意界面 | 选 screen 档，1920 宽 |
-| 只看 12:00–18:00 | 只抽这一段 |
-| 图片少一点 | 压到 6~8 张 |
+| “把这个 BV 放进稍后看” | [只投递](references/queue.md)，返回 ID |
+| “只处理我选中的两条” | 逐条认领指定 ID，独立制作并核验 |
+| “现在总结这段录屏” | [直接制作](references/production.md)，按计划预检画质 |
+| “在我的库里找讲连接的课程” | [检索](references/library.md#检索与查重)并区分同名概念 |
+| “这条公式出自哪一节” | [追问](references/followup.md)，需要原话时核对相交转写 |
+| “比较这三篇”或“按收藏安排学习” | [跨片综合](references/synthesis.md)，默认只读 |
+| “标成在读并记录问题” | [学习记录](references/library.md#学习记录与统计)，核对笔记标识和指纹 |
 
-### 手动跑（不消耗模型）
+### 手动执行
 
-```bash
-S=~/.dsh/skills/video-notes/scripts
+在独立 Bash 会话把 SKILL 设为技能根目录的绝对路径，执行[入口初始化](SKILL.md#从当前工作区执行)。依次按[单篇制作](references/production.md)中的准备、计划、文字依据、暂存和发布步骤操作。按实际素材选[字幕或转写](references/speech.md)，默认不保存私人转写存档。
 
-# 1) 新工作目录
-bash "$S/fetch-hd.sh" "https://www.bilibili.com/video/BVxxx/" work auto 1920 interval
-
-# 2) 转写只读输入
-python3 "$S/transcribe.py" INPUT.m4a --out work --lang zh
-
-# 3) 只想转某一段（deep 档核对关键片段）
-python $S/transcribe.py INPUT.m4a --out work/seg --start 720 --end 1080
-
-# 4) 已有转写稿时，只做合并 + 术语替换
-python $S/merge-transcript.py work/transcript.txt --out work/col25.md --window 25
-
-# 5) 建产物目录、清理大文件、校验图片引用
-STAGE=$(python3 "$S/task.py" stage work ./视频总结/短名)
-# 将选图写入 "$STAGE/images"，正文写入 "$STAGE/index.md" 或 "$STAGE/短名-视频总结.md"
-bash "$S/assemble-notes.sh" work "$STAGE"
-```
-
-常用参数：
+转写脚本常用参数如下。
 
 | 参数 | 作用 |
 | --- | --- |
@@ -221,20 +178,22 @@ bash "$S/assemble-notes.sh" work "$STAGE"
 | `--domain 数学` | 只套用术语表里匹配的节（「通用」始终套用），避免跨学科误替换 |
 | `--glossary FILE` | 换一份术语表 |
 
-退出码：`0` 正常 / `2` 依赖缺失 / `3` 需用户决策（低分辨率等，**脚本会停下而不是偷偷降质**）/ `4` 素材不足。
-
----
+参见[各阶段退出状态与恢复](references/production.md#失败恢复)。不同命令的退出码含义不同。
 
 ## 产物结构
 
 ```
-视频总结/<短名>-<BV号>/
-├── <标题>-视频总结.md      # 按类型模板：结论 → 主线 → 时间轴 → 数字 → 存疑
-├── images/01-00-06-48-融资结构图.jpg …   # 序号-时-分-秒-slug，按计划配图
-└── frames_index.txt        # 帧 → 时间（含精确秒数），复核用
+视频总结/<短名>-<来源ID>/
+├── index.md                # 或 <标题>-视频总结.md
+├── images/                 # 仅图文稿
+├── images.json             # 逐图记录
+├── frames_index.txt        # 有抽帧时记录原片时间
+├── source.json             # 公开来源与可用尺寸
+├── plan.json               # 本次计划
+└── publication.json        # 发布标识和摘要
 ```
 
-只清理登记且未保留的临时文件，但 **`source.json` 必须留**——它记着来源 URL 和原始分辨率，是缺图时 `refetch.sh` 能补回来的唯一依据。
+保留发布目录和相对路径。只清理任务登记且身份一致的临时文件，原始输入只读。
 
 #### 来源标识与旧稿预览
 
@@ -270,12 +229,12 @@ python3 scripts/library.py --library "知识库" search "合并数据"
 
 按 [Obsidian 中文指南](references/obsidian.md)试读[两篇原创练习](examples/obsidian/Vault)，或用 obsidian 子命令预览导出到新库或已有库的指定子目录。
 
-用 `python3 scripts/library.py --library "知识库" progress NOTE_ID` 查看单篇阅读状态，加 `--status reading --favorite` 标为在读并收藏。用 `python3 scripts/library.py --library "知识库" stats` 查看各状态、领域和最近阅读。详见[学习记录与统计](references/library.md#学习记录与统计)。私人记录保存在 Learning，迁移时请一并备份。
+用 `python3 scripts/library.py --library "知识库" progress NOTE_ID` 查看单篇阅读状态，明确要更改时带上刚读取的 `--if-match` 指纹和 `--status reading --favorite` 标为在读并收藏。用 `python3 scripts/library.py --library "知识库" stats` 查看各状态、领域和最近阅读。详见[学习记录与统计](references/library.md#学习记录与统计)。私人记录保存在 Learning，迁移时请一并备份。
 
-成品用自检器判定是否合格，不再靠人眼勾选：
+先运行文件自检，再核对正文、逐图证据和原目标。
 
 ```bash
-python scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" --work "<素材目录>"
+python3 scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" --work "<素材目录>"
 # PASS / FAIL + 量化数字；退出码 1 表示有硬伤
 ```
 
@@ -283,7 +242,7 @@ python scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" -
 
 ## 投递队列（可选，跨工作区）
 
-看视频时点一下浏览器按钮把链接丢进队列，之后换到任意工作区说一句「处理队列」，笔记就落在那边的 `视频总结/`。
+浏览器按钮只投递链接。切换工作区后，指定要处理的条目，笔记默认发布到该工作区的 `视频总结/`。
 
 **队列是全局的，不在工作区里**：
 
@@ -296,20 +255,7 @@ python scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" -
 
 代码在仓里（`webhook/`），数据在仓外——换工作区、删工作区都不影响队列。数据目录可用环境变量 `VIDEO_NOTES_QUEUE_DIR` 覆盖。
 
-```bash
-python scripts/queue.py path                       # 打印队列绝对路径（任何目录都指向同一份）
-python scripts/queue.py list                       # 只看 pending
-python scripts/queue.py list --all --json          # 全部历史，机器可读
-python scripts/queue.py add "https://www.bilibili.com/video/BVxxxx" --title "标题"   # 没有按钮时手动入队
-VIDEO_NOTES_TASK_ID=$(python3 scripts/queue.py claim 15) || exit 1
-export VIDEO_NOTES_TASK_ID  # 仅当前任务，创建 WORK 前设置
-# 完成发布或确认失败后，二选一
-python3 scripts/queue.py done "$VIDEO_NOTES_TASK_ID" --out "视频总结/xxx"
-# python3 scripts/queue.py fail "$VIDEO_NOTES_TASK_ID" --note "缺 yt-dlp"
-unset VIDEO_NOTES_TASK_ID
-python scripts/queue.py rm --match 数维杯 --dry-run    # 按标题/URL 子串批量删，先试跑
-python scripts/queue.py rm --match 数维杯              # 真删，自动备份 queue.jsonl
-```
+命令行用 `python3 scripts/queue.py list --json` 查看待办。投递、指定 ID 处理、回写与中断恢复见[队列指南](references/queue.md)。
 
 浏览器侧（Edge + 篡改猴）：把 `webhook/bili-notes.user.js` 里的 `__TOKEN__` 换成 `token.txt` 的内容，装进篡改猴后 B 站视频页右下角会出现「📝 提取笔记」。
 
@@ -323,43 +269,17 @@ curl.exe http://127.0.0.1:8765/health      # {"ok":true,"queue":"…","pending":
 
 ---
 
-## 工作流（skill 内部）
+## 制作约束
 
-```mermaid
-flowchart TD
-    A[probe 拿标题/时长/有无字幕] --> B{有站方字幕?}
-    B -- 有 --> C[yt-dlp 抓字幕，跳过 ASR]
-    B -- 无 --> D[transcribe.py]
-    D --> D1[cublas 预检]
-    D1 -->|OK| D2[cuda/float16]
-    D1 -->|缺失| D3[cpu/int8]
-    D2 --> E[术语表替换]
-    D3 --> E
-    E --> F[按 25 秒合并 → transcript_col.md]
-    A --> G[fetch-hd.sh]
-    G --> G1[预检并核对源尺寸] --> G2[自动间隔抽帧 1920 宽] --> G3[4×4 拼图] --> G4[两份索引] --> G5[删源视频]
-    C --> H[读图两遍法]
-    F --> H
-    G4 --> H
-    H --> H1[拼图定位 ≤3 张] --> H2[关键段回读单帧 ≤6 张]
-    H2 --> I[写稿] --> J[assemble-notes.sh 落盘] --> K[五项自检]
-```
-
-关键设计约束都写在 `SKILL.md` 里，尤其是三条硬规则：
-
-1. **抽帧宽度默认 1920**。640 宽的录屏帧认不出 UI 小字，等于白读。
-2. **读图预算 9 次**（拼图 3 + 单帧 6）。超了就会退化成逐帧试错。
-3. **长视频用 `MODE=interval`**。`scene` 模式在 `-frames:v` 上会按时间顺序截断，两小时的课只覆盖前一半。
-
----
+按[抽帧预设](references/presets.md)执行，录屏默认 1920 宽，数学和代码强制 stable，长视频不用 scene。模型读图累计拼图 ≤3、单帧 ≤6、裁切 ≤4、合计 ≤9 次，重看也计入。发布后核对文件、内容及原目标，再决定是否结单。
 
 ## 目录
 
 | 路径 | 作用 |
 | --- | --- |
-| `SKILL.md` | skill 定义：契约、流程、失败分支 |
+| `SKILL.md` | 意图分流、环境初始化和制作底线 |
 | `CHANGELOG.md` | 每个版本改了什么、怎么验收 |
-| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，自删源视频 |
+| `scripts/fetch-hd.sh` | 下载 + 抽帧（`interval`/`scene`/`stable`）+ 真实时间戳索引 + `source.json`，按登记清理下载副本 |
 | `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
 | `scripts/pick-images.py` | 按帧号选图并生成带时间戳的文件名 |
 | `scripts/check-notes.py` | 成品自检器：图片/图注/时间轴/清理/出处，PASS/FAIL + 量化数字 |
@@ -402,7 +322,7 @@ Gate => Git
 
 再加 `--initial-prompt "考研线性代数：伴随矩阵 特征值 秩"`，把术语提前到 ASR 之前——这是全案里唯一零时间成本的准确率提升。
 
-转写和合并脚本都会自动套用，长词优先（英文按词边界匹配，避免 `Gate` 吃掉 `Gate Hub`）。每做完一支视频，把新发现的系统性错词补进去——同一个 UP 主的系列视频收益最大。**画面里出现的字永远优先于替换表。**
+转写和合并脚本都会自动套用，长词优先（英文按词边界匹配，避免 `Gate` 吃掉 `Gate Hub`）。确认需维护词表时再写入系统性错词。**画面里出现的字永远优先于替换表。**
 
 ## 已知限制
 
@@ -414,11 +334,7 @@ Gate => Git
 
 ## 维护
 
-**每次改动都要提交并推送**（见 `AGENTS.md`）：
-
-```bash
-git add -A && git commit -m "feat: ..." && git push
-```
+按 [AGENTS.md](AGENTS.md) 核对变更、回归、提交与推送授权。
 
 ## License
 

@@ -158,6 +158,7 @@ def main() -> int:
         warns.append(f"图注 {len(caps)} 条 < 图片 {uniq} 张，可能有图无注")
 
     # 4) 图注时间必须真的落在抽帧索引里
+    zero_images = config.get("images", {}).get("max") == 0 and not refs and not caps
     if idx.is_file():
         have = set()
         for l in idx.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -169,7 +170,7 @@ def main() -> int:
         if off:
             warns.append(f"图注时间不在帧索引内 {len(off)} 处：{off[:5]}")
         nums["索引帧数"] = len(have)
-    else:
+    elif not zero_images:
         warns.append("没找到 frames_index.txt，跳过时间轴一致性")
 
     # 5) 数字出处（启发式：只提示，不判死）
@@ -234,7 +235,10 @@ def main() -> int:
             print(f"[WARN] {w}")
         print("[check] " + " · ".join(f"{k} {v}" for k, v in nums.items()))
         print("文件 PASS" if ok else f"文件 FAIL（{len(fails)} 项）")
-        if "images" in report:
+        if zero_images and "images" in report:
+            state = "满足" if report["original_complete"] else "未确认"
+            print(f"[画质] 零图计划 · 未核实画面 · {report['choice']} · 原目标{state}")
+        elif "images" in report:
             levels = sorted({str(i["native"][1])+"P" if i["native"] else "未知" for i in report["images"]})
             state = {True:"达标",False:"未达标",None:"未知"}[report["target_met"]]
             print(f"[画质] 源 {','.join(levels) or '无图'} · 放大 {sum(bool(i['upscaled']) for i in report['images'])} 张"

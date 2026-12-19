@@ -11,11 +11,12 @@
 ````markdown
 # 任务卡
 
+- 技能根目录为 {SKILL 绝对路径}。按该目录下 SKILL.md 的环境段初始化。沿用分配的 WORK、STAGE 和 NOTE 绝对路径，不认领、不发布。
 - 视频：{标题} · {时长} · {BVID}
 - 深度：{quick|standard|deep}
 - 类型：{tutorial|explainer|opinion|interview|math-code}
-- 按 references/summary-template.md 选择唯一骨架（math-code 对应 mathcode 文件）
-- 转写：{WORK}/transcript_col.md（**先读这份**）；要精查某句回 {WORK}/transcript.txt 的 [起-止]
+- 按技能目录下的 references/summary-template.md 选择唯一骨架（math-code 对应 mathcode 文件）
+- 转写：{实际字幕或转写输出目录}/transcript_col.md（**先读这份**）；要精查某句回同目录 transcript.txt 的 [起-止]
 - 帧索引：{WORK}/frames_index.txt（f_00012.jpg → 00:06:48，第三列是精确秒数）
 - 拼图：{WORK}/sheets/sheet_001.jpg …（**只用来定位，不抄字**）
 - 源信息：{WORK}/source.json（url / 原始分辨率；补图靠它）
@@ -46,15 +47,15 @@
 ## 完事必跑
 
 ```bash
-python {skill}/scripts/check-notes.py "{STAGE}/{短名}-视频总结.md" --work "{WORK}" \
-  --budget-log "{WORK}/readlog.txt"
+"$PY" "$S/check-notes.py" "$NOTE" --work "$WORK" \
+  --budget-log "$WORK/readlog.txt"
 # FAIL 修复后重检，逐条处理 WARN。分别回报文件结果、内容缺口和原目标状态
 ```
 
 数学/代码类再加：
 
 ```bash
-python {skill}/scripts/verify-code.py "{STAGE}/{短名}-视频总结.md"
+"$PY" "$S/verify-code.py" "$NOTE" --strict
 ```
 
 ## 禁止
