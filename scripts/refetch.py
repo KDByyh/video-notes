@@ -1,11 +1,13 @@
 """Recover missing frames or populate a new stage from a previous article."""
 import argparse
+import hashlib
 import image_paths
 import subprocess
 import sys
 
 from frame_clock import frame
 import material
+import metadata
 import quality
 import task
 
@@ -23,7 +25,17 @@ def run(a):
     records = quality.load(old/'images.json')
     if not isinstance(records, dict):
         raise ValueError('images.json 应为逐图记录对象，请先修复')
-    body = a.note.read_text(encoding='utf8')
+    raw = a.note.read_bytes()
+    _, body = metadata.split(raw.decode('utf8'))
+    if a.revision:
+        identity = metadata.inspect(a.note, a.library)
+        if identity['status'] == 'unsupported':
+            raise ValueError('不支持此版本的修订')
+        # A standalone legacy revision can point to the exact prior file without
+        # assigning an identity to the original or initializing a library.
+        previous = identity['note_id'] or 'legacy-' + hashlib.sha256(raw).hexdigest()
+        if not source.get('url'):
+            raise ValueError('修订需要旧稿 source.json 中的来源链接或本地摘要')
     jobs = {}
     for line in image_paths.prose(body.splitlines()):
         for ref in image_paths.references(line, s):
@@ -41,7 +53,19 @@ def run(a):
                 raise ValueError(f'images.json 时间无效 {ref}')
             jobs[ref] = (t,match[4])
             print(ref,t)
-    if a.dry_run or not jobs:
+    if a.dry_run or not jobs and not a.revision:
+        return
+
+    def copy_revision(info):
+        task.write(w/'.revision.json', dict(note_id=previous))
+        task.write(w/'source.json', dict(info, mode='revision', source_id=identity['source_id']))
+        if (old/'plan.json').exists() and not (w/'plan.json').exists():
+            task.write(w/'plan.json', quality.load(old/'plan.json'))
+        with (s/a.note.name).open('xb') as out:
+            out.write(raw)
+
+    if not jobs:
+        copy_revision(source)
         return
     locator = a.input or source['url']
     if locator.startswith('local:'):
@@ -53,11 +77,7 @@ def run(a):
     material.match(source,info)
     width = max(a.min_width,1920)
     if a.revision:
-        task.write(w/'source.json',dict(info,mode='revision',frame_width=width))
-        if (old/'plan.json').exists() and not (w/'plan.json').exists():
-            task.write(w/'plan.json',quality.load(old/'plan.json'))
-        with (s/a.note.name).open('xb') as out:
-            out.write(a.note.read_bytes())
+        copy_revision(dict(info, frame_width=width))
     (s/'images').mkdir(exist_ok=True)
     for ref,(seconds,step) in jobs.items():
         actual = frame(src,seconds,s/ref,width)
@@ -70,6 +90,7 @@ if __name__=='__main__':
     for arg in ('work','stage','note'):
         ap.add_argument(arg)
     ap.add_argument('--input')
+    ap.add_argument('--library', type=task.cli_path)
     ap.add_argument('--revision',action='store_true')
     ap.add_argument('--preview',action='store_true')
     ap.add_argument('--min-width',type=int,default=1280)
@@ -81,7 +102,7 @@ if __name__=='__main__':
     except material.Decision as e:
         print(e,file=sys.stderr)
         sys.exit(3)
-    except (ValueError,OSError,KeyError,subprocess.CalledProcessError) as e:
+    except (ValueError,OSError,KeyError,TypeError,subprocess.CalledProcessError) as e:
         print(e if type(e) is ValueError else '补图失败，请检查来源和时间',file=sys.stderr)
         sys.exit(4)
     finally:

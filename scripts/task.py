@@ -70,7 +70,7 @@ def stage(w, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     s = Path(tempfile.mkdtemp(prefix='.stage-', dir=dest.parent))
     write(w/f'.stage-{data["id"]}.json', dict(data, stage=str(s), dest=str(dest),
-                                               stage_inode=identity(s)))
+                                               stage_inode=identity(s), note_id=uuid.uuid4().hex))
     print(s)
 
 
@@ -126,10 +126,17 @@ def prepare(w, s):
             dst = s/name
             content = src.read_bytes()
             if name == 'source.json':
-                public = ('url','title','bvid','width','height','duration','frame_width','mode','fetched_at',
+                import metadata
+                public = ('url','source_id','title','bvid','width','height','duration','frame_width','mode','fetched_at',
                           'requested_height','part','kind','start','levels','subtitle_source',
                           'choice','degradation','yt_dlp_version')
                 info = json.loads(content)
+                if not isinstance(info, dict) or not isinstance(info.get('title', ''), str):
+                    raise ValueError('来源记录或标题无效')
+                info['url'] = metadata.locator(info['url'])
+                if 'title' in info:
+                    info['title'] = metadata.public_title(info['title'])
+                info['source_id'] = metadata.source_id(info)
                 content = json.dumps({k:info[k] for k in public if k in info},
                                      ensure_ascii=False, indent=2).encode()
             if dst.exists() and dst.read_bytes() == content:

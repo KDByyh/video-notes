@@ -70,19 +70,21 @@ KnowledgeBase/
 
 ### L1 索引与 L2 正文
 
-Markdown 文件是用户知识与阅读状态的权威记录。正文使用通用相对路径。以下为建议的 YAML 文件头，示例数据仅说明格式。
+Markdown 文件是用户知识与阅读状态的权威记录。正文使用通用相对路径。V4.2 / 2a 发布时写入如下 YAML 文件头。示例中的 status 为可保留的旧字段。
 
 ```yaml
 ---
 schema_version: 1
-source_id: "bilibili:BVexample:p2"
+note_id: "2cd24401a2fa46d595655013abdfa298"
+source_id: "bilibili:BV1234567890:p2"
+tags: ["入门"]
 title: "注意力机制入门"
 duration_seconds: 3600
 domain: "人工智能"
 topics: ["Transformer"]
 concepts: ["自注意力机制", "QKV"]
 prerequisites: ["矩阵乘法"]
-reading_minutes: 12
+reading_minutes: null
 status: unread
 ---
 ```
@@ -90,6 +92,10 @@ status: unread
 来源键由平台、稳定媒体 ID 和分集标识组成，不以标题或目录名去重。保留 `source.json` 的原有字段，新增相同的来源键。保存可公开的定位链接，去除访问凭据。正文的章节起止时间关联到 L3。重新生成时保留用户字段和阅读状态。
 
 兼容旧版 `*-视频总结.md`、`index.md` 与无文件头笔记。优先从同目录来源文件恢复标识，无法判断的记录标为待确认。默认只读扫描，不批量改名或重写旧文件。遇到未知版本保留原件并报告。
+
+[metadata.py](scripts/metadata.py) 从公开链接或本地 SHA-256 解析来源。默认分集为 p1，未识别的来源写 null。task 在建暂存目录时分配 UUID，重试沿用。publish 在计算清单哈希前写入文件头，publication.json 同时记录 note_id 与 source_id。修订通过 revision_of 指向前版 ID，未映射且无 ID 的单篇旧稿使用 legacy- 加原 Markdown 的 SHA-256 作为版本引用，仅在同一来源内定位，不作来源键。
+
+单篇预览交叉核对文件头、source.json、publication.json 与可选映射。显式确认才在库内写入 .video-notes/mappings/<相对路径的 SHA-256>.json，记录相对路径、文件摘要及两个标识。整库移动不影响相对路径。原文件变化时报冲突，单篇改名需重新核对映射。库级扫描、去重查询与 SQLite 属于 2b。
 
 ### L3 原始证据
 

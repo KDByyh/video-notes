@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import task
+import metadata
 
 HERE = Path(__file__).resolve().parent
 RECORD = 'publication.json'
@@ -63,6 +64,11 @@ def verify(root, url, task_id=None, require_complete=False):
             or [name for name in files if name.endswith('.md')] != [data['note']]
             or not (data['note']=='index.md' or data['note'].endswith('-视频总结.md'))):
         raise ValueError('发布记录、来源或文件内容冲突')
+    if 'note_id' in data:
+        identity = metadata.inspect(root/data['note'])
+        if (identity.get('note_id') != data['note_id']
+                or identity.get('source_id') != data['source_id']):
+            raise ValueError('发布标识冲突')
     if require_complete:
         result = subprocess.run([sys.executable,HERE/'check-notes.py',root/data['note'],'--json'],
                                 capture_output=True,text=True)
@@ -75,7 +81,7 @@ def publish(w, s):
     task_id = task.read(w)['id']
     entry = task.read(w, f'.stage-{task_id}.json')
     dest = task.safe(entry['dest'])
-    url = source(w)
+    url = metadata.locator(source(w))
     if entry['stage'] != str(s):
         raise ValueError('STAGE 不匹配')
     if dest.exists():
@@ -83,6 +89,13 @@ def publish(w, s):
         print('REUSED', dest)
         return
     note, dest = task.prepare(w,s)
+    note_id = entry.get('note_id', task_id)
+    info = metadata.record(s/'source.json')
+    if not (s/RECORD).exists():
+        if not note.is_file() or note.stat().st_nlink != 1:
+            raise ValueError('暂存正文需要独立文件')
+        previous = metadata.record(w/'.revision.json').get('note_id')
+        metadata.stage(note, info, note_id, previous)
     files = inventory(s)
     for cmd in (['check-notes.py', note, '--work', w, '--budget-log', w/'readlog.txt'],
                 ['verify-code.py', note, '--strict']):
@@ -95,7 +108,9 @@ def publish(w, s):
         else:
             subprocess.run([sys.executable, HERE/cmd[0], *cmd[1:]], check=True)
     if not (s/RECORD).exists():
-        task.write(s/RECORD, dict(original_complete=quality["original_complete"], task_id=task_id, source=url, note=note.name, files=files))
+        task.write(s/RECORD, dict(original_complete=quality["original_complete"], task_id=task_id,
+                                  note_id=note_id, source_id=info['source_id'], source=url,
+                                  note=note.name, files=files))
     verify(s, url, task_id)
     install(s,dest)
     print('PUBLISHED', dest)

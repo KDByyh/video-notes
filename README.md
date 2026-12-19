@@ -129,10 +129,11 @@ git clone https://github.com/KDByyh/video-notes.git \
 | `ffmpeg` + `ffprobe` | 抽帧、拼图、探测分辨率 | `ffmpeg -version` |
 | Python 3.10+ | 转写与合并脚本 | `python -V` |
 | `faster-whisper` | 语音转写（可选，有站方字幕时不需要） | `python -c "import faster_whisper"` |
+| `PyYAML>=6` | 发布与读取 YAML 文件头 | `python3 -c "import yaml"` |
 | `Pillow` | 稳定帧和图片解码 | `python3 -c "from PIL import Image"` |
 
 ```bash
-python -m pip install -r requirements.txt   # 包括下载器、转写和 Pillow
+python -m pip install -r requirements.txt   # 包括下载器、转写、Pillow 和 PyYAML
 python scripts/downloader.py                # 打印实际版本和可执行文件位置
 ```
 
@@ -234,6 +235,21 @@ bash "$S/assemble-notes.sh" work "$STAGE"
 ```
 
 只清理登记且未保留的临时文件，但 **`source.json` 必须留**——它记着来源 URL 和原始分辨率，是缺图时 `refetch.sh` 能补回来的唯一依据。
+
+#### 来源标识与旧稿预览
+
+发布时自动写入 YAML 文件头，不需要建库。可在暂存稿里填写 title、domain，以及文本列表 topics、concepts、prerequisites、tags。未测阅读时间保留 null。文件头仅放可公开的信息，未知字段会保留，注释和排版可能变化。使用 PyYAML 安全读取，拒绝重复键、别名、未闭合或超过 65536 字符的文件头。旧稿和未知版本均不自动改写。
+
+```bash
+python3 scripts/metadata.py "库/课程/index.md" --library "库"
+# 仅在人工核实来源后执行。示例 BV 和分集需换成实际值
+python3 scripts/metadata.py "库/课程/index.md" --library "库" --confirm-source bilibili:BV1234567890:p2
+```
+
+不加确认参数只读。可省略 --library 单独检查 index.md 或 *-视频总结.md。JSON 中 ok 表示两个标识齐全，pending 表示待确认，unsupported 表示未知版本。记录冲突退出 1。确认仅新增库内 .video-notes/mappings/ 文件，保留原稿。支持 bilibili:BV号:p分集、youtube:视频ID、local:完整SHA256。相同标题不会自动合并。不要用私人路径代替本地摘要。
+
+用 [补图与修订流程](references/quality.md#图片路径与补图) 另建版本，纯文字同样支持。已有映射时给 refetch.sh 加 --library "库"。修订仍需原来源记录。此阶段只检查指定单篇，尚无全库索引或搜索。
+
 
 成品用自检器判定是否合格，不再靠人眼勾选：
 

@@ -256,6 +256,8 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | `AGENTS.md` | 维护约定：每次改动必须提交推送 |
 
 ### 发布与恢复
+发布需要 PyYAML>=6。脚本自动写入文件头和来源标识，单篇无需建库。只在文件头填写可公开的分类信息，未测阅读时间留空。旧稿用 `python3 scripts/metadata.py NOTE` 只读预览，pending 不按标题合并。用户确认映射后按 [README](README.md#来源标识与旧稿预览) 操作。显式修订使用 refetch.sh --revision 和新目录。
+
 检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。仅内容核对完成、原目标满足且返回 PUBLISHED 或 REUSED 才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。
 
 投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。

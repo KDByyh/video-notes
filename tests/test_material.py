@@ -8,6 +8,7 @@ from test_files import Files as _Files, S
 
 sys.path.insert(0,str(S))
 import material
+import metadata
 
 
 class Material(unittest.TestCase):
@@ -36,10 +37,18 @@ class Material(unittest.TestCase):
         self.cmd('task.py','init','revision')
         rev = Path(self.cmd('task.py','stage','revision','v2'))
         self.cmd('refetch.sh','revision',rev,old/'index.md','--revision','--input',path,'--preview')
-        self.assertEqual((rev/'index.md').read_text(),body)
-        self.assertEqual((old/'index.md').read_text(),body)
+        original = (old/'index.md').read_bytes()
+        fields, actual = metadata.split(original.decode())
+        self.assertEqual(actual, body)
+        self.assertEqual(fields['source_id'], 'local:'+digest)
+        self.assertEqual((rev/'index.md').read_bytes(), original)
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),digest)
         self.cmd('assemble-notes.sh','revision',rev)
+        updated, actual = metadata.split((self.root/'v2/index.md').read_text())
+        self.assertEqual(actual, body)
+        self.assertEqual(updated['revision_of'], fields['note_id'])
+        self.assertNotEqual(updated['note_id'], fields['note_id'])
+        self.assertEqual((old/'index.md').read_bytes(), original)
         self.cmd('reading_trial.py',old/'index.md','v2/index.md')
 
     def test_frame_trial(self):

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import quality
+import metadata
 import image_paths
 import task
 from plan import LIMITS
@@ -54,6 +55,8 @@ def main() -> int:
             a.work = task.cli_path(a.work)
             if not a.work.is_dir():
                 raise ValueError(f"工作目录不存在 {a.work}")
+        if a.note.is_file():
+            _, text = metadata.split(a.note.read_text(encoding="utf-8", errors="replace"))
         work = a.work or a.note.parent
         plan = task.cli_path(a.plan) if a.plan else task.safe(work/"plan.json")
         idx = task.safe(work/"frames_index.txt")
@@ -72,7 +75,6 @@ def main() -> int:
         print(f"[FAIL] 找不到笔记：{a.note}", file=sys.stderr)
         return 2
 
-    text = a.note.read_text(encoding="utf-8", errors="replace")
     lines = list(image_paths.prose(text.splitlines()))
     base = a.note.parent
     fails, warns, nums = [], [], {}

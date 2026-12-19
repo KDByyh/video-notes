@@ -1,4 +1,5 @@
 import json
+import hashlib
 from test_quality import illustrated
 from test_files import Files as _Files
 from pathlib import Path
@@ -96,7 +97,9 @@ class Publication(unittest.TestCase):
         self.assertTrue(report['quality']['original_complete'])
         self.assertFalse(report['quality']['verified'])
         self.cmd(*args)
-        self.assertEqual((self.root/'out/index.md').read_text(), body)
+        published = (self.root/'out/index.md').read_text()
+        self.assertTrue(published.startswith('---\n'))
+        self.assertEqual(published.split('\n---\n', 1)[1], body)
         self.assertIn('REUSED', self.cmd(*args))
 
     def test_ordinary_total_read_limit(self):
@@ -118,5 +121,64 @@ class Publication(unittest.TestCase):
         note.write_text(note.read_text()+'![](images/missing.jpg)')
         self.cmd('assemble-notes.sh','work',note.parent,code=1)
         self.assertFalse((self.root/'out').exists())
+
+    def test_metadata_revision(self):
+        note = self.prepare('标题-视频总结.md')
+        url = 'https://www.bilibili.com/video/BV1234567890?p=2&token=PRIVATE'
+        (self.root/'work/source.json').write_text(json.dumps(dict(url=url)))
+        note.write_text('---\ncustom: |\n  ![](images/missing.jpg)\n  $$x_{i$$\n---\n'+note.read_text())
+        self.cmd('assemble-notes.sh','work',note.parent)
+        old = self.root/'out'/note.name
+        original = old.read_bytes()
+        first = json.loads(self.cmd('metadata.py', old))
+        self.assertEqual(first['source_id'], 'bilibili:BV1234567890:p2')
+        for p in old.parent.iterdir():
+            if p.is_file():
+                self.assertNotIn(b'PRIVATE', p.read_bytes())
+        self.cmd('task.py','init','new')
+        stage = Path(self.cmd('task.py','stage','new','revision'))
+        self.cmd('refetch.sh','new',stage,old,'--revision')
+        self.cmd('assemble-notes.sh','new',stage)
+        new = self.root/'revision'/old.name
+        second = json.loads(self.cmd('metadata.py',new))
+        self.assertNotEqual(first['note_id'], second['note_id'])
+        self.assertEqual(first['source_id'], second['source_id'])
+        self.assertIn(first['note_id'], new.read_text())
+        self.assertEqual(original, old.read_bytes())
+        self.assertFalse((self.root/'.video-notes').exists())
+
+
+    def test_header_checks(self):
+        note = self.prepare('index.md')
+        args = ['check-notes.py', note, '--work', 'work', '--json']
+        baseline = json.loads(self.cmd(*args))['numbers']
+        body = note.read_text()
+        note.write_text('---\n# 注释\nx: |\n  （画面 01:23）存疑\n  $$x_{i$$\n---\n'+body)
+        self.assertEqual(json.loads(self.cmd(*args))['numbers'], baseline)
+        self.cmd('verify-code.py', note, '--strict')
+        note.write_text('---\nx: invalid\n'+body)
+        self.assertFalse(json.loads(self.cmd(*args,code=1))['ok'])
+        self.cmd('verify-code.py', note, '--strict', code=1)
+        self.cmd('assemble-notes.sh','work',note.parent,code=1)
+        self.assertFalse((note.parent/'publication.json').exists())
+
+
+    def test_standalone_legacy_revision(self):
+        old = self.root/'legacy'
+        old.mkdir()
+        note = old/'index.md'
+        body = b'# Title\n## A\n## B\n## C\n'
+        note.write_bytes(body)
+        (old/'source.json').write_text('{"url":"test"}')
+        self.cmd('task.py','init','new')
+        (self.root/'new/plan.json').write_text(self.cmd('plan.py','quick','interview','--zero'))
+        stage = Path(self.cmd('task.py','stage','new','revision'))
+        self.cmd('refetch.sh','new',stage,note,'--revision')
+        self.cmd('assemble-notes.sh','new',stage)
+        self.assertIn('legacy-'+hashlib.sha256(body).hexdigest(),
+                      (self.root/'revision/index.md').read_text())
+        self.assertEqual(note.read_bytes(),body)
+        self.assertFalse((self.root/'.video-notes').exists())
+
 
 del _Files

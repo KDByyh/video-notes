@@ -8,3 +8,6 @@ faster-whisper>=1.0.0
 Pillow>=9
 # faster-whisper 1.2.1 calls av.open(metadata_errors=...), tested on 16.1
 av>=11,<17
+
+# 发布及读取 YAML 文件头
+PyYAML>=6

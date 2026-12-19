@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import metadata
 import json
 import re
 import subprocess
@@ -158,7 +159,8 @@ def main() -> int:
 
     text = a.markdown.read_text(encoding="utf-8", errors="replace")
     try:
-        items = blocks(text)
+        _, body = metadata.split(text)
+        items = blocks("\n" * (text.count("\n") - body.count("\n")) + body)
     except ValueError as err:
         print(err)
         return 1

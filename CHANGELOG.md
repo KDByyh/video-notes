@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-19 · V4.2 / 2a 单篇元数据与旧稿兼容
+
+- 新增 [metadata.py](scripts/metadata.py) 和 PyYAML>=6。按 BV 分集、YouTube ID 或本地内容 SHA-256 标识来源，清除链接跟踪参数。未知来源待确认。暂存时分配 note_id，先写文件头再生成发布清单。正文检查、代码检查与补图跳过文件头，阅读时长默认未知。零图及有图修订保留前版和独立 ID。无标识的单篇旧稿用旧文件摘要定位前版。
+- [单篇操作](README.md#来源标识与旧稿预览)默认只读。显式确认才写库内独立映射。未知版本报告 unsupported，标识冲突、映射过期、非法 YAML 拒绝写回。未知字段保留值，重排 YAML 不保留注释。私有证据流程未改。
+- 先运行 test_metadata.py 因缺 metadata 模块失败。接入后 test_material 的本地修订旧断言把完整文件与裸正文比较失败，改为分别核对正文、来源摘要、原件字节、修订 ID 与关联。用 `python3 -m unittest discover -s tests -p 'test_模块名.py' -v` 复验 metadata、publish、material、queue，分别 8、9、4、6 项通过。按 AGENTS 语法检查、全量 73 项含 90 秒合成片及 SELFTEST 5/5 通过，无跳过。
+- 证据目录 `../视频总结/V4.2-验收/2a-fW0owqzK/` 保存 regression.log 和合成旧稿预览、确认、整库移动回读结果。移动前后 JSON 逐字节一致，旧稿 SHA-256 不变。单篇改名的映射恢复留给 2b 核对。未测真实旧库、在线下载、ASR、跨平台和真人试读。下一项 2b 库级扫描、索引、检索与重建。未获远端 main 写入授权，待推范围见 `git log --oneline @{u}..HEAD`。
+
 ## 2026-12-19 · V4.1 / 1c 轻量字段核对与单篇验收
 
 - [写作入口](references/summary-template.md)按 plan.py 区分三种深度与五种类型。SKILL、任务卡和类型模板统一配图范围、零图与文字降级、总预算和失败处理。字段核对由写作者在原文或图注完成，脚本不推断语义。默认模型、抽帧和预算不变。
