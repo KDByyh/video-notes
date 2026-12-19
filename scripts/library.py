@@ -18,6 +18,9 @@ def run(a):
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
         return lib.update(a.op=='rebuild', getattr(a,'no_fts',False))
+    if a.op == 'followup':
+        from followup import retrieve
+        return retrieve(lib, a)
     if a.op == 'obsidian':
         from obsidian import export
         return export(lib, a)
@@ -28,7 +31,8 @@ def run(a):
         return learning.progress(lib, a)
     if a.op == 'stats':
         return learning.stats(lib, a.limit)
-    return lib.query(a.op,a.value,getattr(a,'chapter',None),a.limit,a.length)
+    return lib.query(a.op,a.value,getattr(a,'chapter',None),a.limit,a.length,
+                     per_note=getattr(a,'per_note',False))
 
 
 def print_learning(result):
@@ -69,6 +73,14 @@ def main():
     confirm = vault.add_mutually_exclusive_group()
     confirm.add_argument('--dry-run',action='store_true',help='只读预览（默认）')
     confirm.add_argument('--apply',metavar='TOKEN',help='按预览返回的 token 应用')
+    follow = sub.add_parser('followup',help='只读核对单篇章节，按需附相交转写')
+    follow.add_argument('note_id')
+    follow.add_argument('--chapter',required=True,help='章节序号或完整标题')
+    follow.add_argument('--offset',type=int,default=0,help='章内字符偏移')
+    follow.add_argument('--length',type=int,default=600)
+    follow.add_argument('--archive',help='用户指定的私有 JSONL')
+    follow.add_argument('--range',dest='window',nargs=2,type=float,metavar=('START','END'))
+    follow.add_argument('--source-unavailable',action='store_true',help='已知原片不可用')
     progress = sub.add_parser('progress',help='查看或显式更新学习记录')
     progress.add_argument('note_id')
     progress.add_argument('--status',choices=learning.STATES)
@@ -87,6 +99,8 @@ def main():
         q.add_argument('value')
         q.add_argument('--limit',type=int,default=5)
         q.add_argument('--length',type=int,default=240)
+        if op == 'search':
+            q.add_argument('--per-note',action='store_true',help='每篇只列一个命中，正文优先')
         if op == 'show':
             q.add_argument('--chapter')
     for command in sub.choices.values():
@@ -103,6 +117,9 @@ def main():
         result = dict(error=str(exc))
     if a.json:
         print(json.dumps(dict(result,ok=not code,code=code),ensure_ascii=False))
+    elif a.op == 'followup' and not code:
+        from followup import display
+        display(result)
     elif a.op == 'navigate' and not code:
         print('已应用' if a.apply else '仅预览', 'Navigation/index.md')
         for key, title in [('created','新增'), ('updated','更新'), ('removed','移除'), ('preserved','保留手改'), ('unconfirmed','待确认')]:
@@ -112,7 +129,7 @@ def main():
         print_learning(result)
     else:
         for row in result.pop('results',[]):
-            print(row['title'],row['path'],row['note_id'],row['chapter'],row['time'] or '')
+            print(row['title'],row['path'],row['note_id'],row['domain'],row['ordinal'],row['chapter'],row['time'] or '')
             for concept in row.get('shared',[]):
                 print('共享概念' if concept['confirmed'] else '同名候选', concept['domain'], concept['name'])
             print(row['snippet'])

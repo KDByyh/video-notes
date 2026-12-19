@@ -33,6 +33,8 @@ search 匹配标题、标签、领域、专题、概念、别名或正文，返�
 
 加 --json 取得 ok、code 和对应数据。成功含无命中退出 0，运行或数据库错误退出 1，缺配置、缺索引或用法错误退出 2，冲突或内容错误退出 3。参数解析错误由 argparse 输出用法。
 
+追问已有笔记时，按[单篇分段追问](followup.md)使用 search --per-note，每篇最多展示一处命中。再用 followup 核对选定章节，默认不读私有存档。
+
 ## 发布与恢复
 
 1. 处理前先查来源。队列仅认领用户选中的一项，给 `queue.py claim ID` 加 `--library "$LIB"`。同源已入库时保留 pending。如明确另建修订，额外传 `--revision-of 前版ID` 并按[修订流程](quality.md#图片路径与补图)使用新任务和新目录。存在库内映射时给 refetch.sh 加 --library。继续沿用稳定任务 ID。

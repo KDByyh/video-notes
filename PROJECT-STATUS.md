@@ -1,8 +1,8 @@
 # video-notes 项目交接入口
 
-更新于 2026-12-19 · **v4.0 产品化，V4.3 / 3b 文件验收完成，下一项 4a** · 上批提交 `e98e23e`
+更新于 2026-12-19 · **v4.0 产品化，V4.4 / 4a 已验收，下一项 4b** · 上批提交 `455ce06`
 
-**下一项**　按 [主计划 §5](V4-PLAN.md) 开始 V4.4 / 4a 单篇分段追问。先用三份合成笔记写测试，覆盖少量命中、歧义、同名概念、无结果、缺证据、冲突及材料夹带指令。复用 search / show，核对笔记路径、章节和时间，按需取回相交字幕，缺存档时明确边界。4b 再做跨片对比和路线。
+**下一项**　按 [主计划 §5](V4-PLAN.md) 开始 V4.4 / 4b 跨片对比与学习路线。先写三篇合成笔记的隔离测试。复用按篇检索和单章取证，逐项保留共同点、差异、前提、冲突和新增信息的路径、章节及可用时间。按收藏、学习状态与前置关系建议顺序，缺失或循环时说明依据。默认只读，明确要求保存才写入。
 
 ## 新对话直接发送
 
@@ -10,7 +10,7 @@
 
 1. 共享工作区下先进入 `video-notes/`。读[仓库规则](AGENTS.md)、[长期决策](DECISIONS.md)、[当前主计划](V4-PLAN.md)。背景按需读 [PRD](PRD.md) 与 [ARCHITECTURE](ARCHITECTURE.md)。用户最新指令优先。开发会话不需要加载全部媒体、原稿或历史计划。
 2. 运行 `git status -sb`、`git log -5 --oneline`，检查未提交文件和当前进度。若实际代码已领先，复验后更新本页，不重复开发。先执行当前工作包的专项测试，再按 AGENTS 全量回归。
-3. 3b 已提供[可选导出](references/obsidian.md)，GUI 局部关系图待人工核验，不阻塞 4a。保留 1c 发布前内容核对，不启动新的选帧对照。
+3. 4a 已提供[单篇分段追问](references/followup.md)，只按显式时间窗取回私有证据。3b GUI 局部关系图待人工核验，不阻塞 4b。保留 1c 发布前内容核对，不启动新的选帧对照。
 
 ## 当前执行清单
 
@@ -24,7 +24,8 @@
 | V4.2 / 2c | 已完成 | 独立学习记录、人工批注、状态汇总，见最近记录 |
 | V4.3 / 3a | 已完成 | 领域隔离、概念别名、相对链接、手改保护，见最近记录 |
 | V4.3 / 3b | 文件验收完成 | 新旧 Vault、退出与手改保护已通过，GUI 未测 |
-| V4.4 / 4a～4b | **下一项 4a** | 分段追问、跨片对比与学习路线，见 §5 |
+| V4.4 / 4a | 已完成 | 按篇候选、单章分页与私有证据核对，见最近记录 |
+| V4.4 / 4b | **下一项** | 跨片对比与学习路线，见 §5 |
 | V4.5 / 5a～5b | 待做 | SKILL 入口、独立安装包、迁移与端到端报告，见 §6 |
 
 ## 已冻结的工作与风险
@@ -53,7 +54,13 @@
 
 完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
 
-**最近记录（2026-12-19 · V4.3 / 3b）** [导出适配器](scripts/obsidian.py)、[专项测试](tests/test_obsidian.py)、[原创示例](examples/obsidian/Vault)和[新旧库指南](references/obsidian.md)已交付。obsidian 默认预览，--apply 需要本次 token，--detach 仅解除清单管理。源端删除不自动删除副本。逐文件替换，中断后先复核差异。
+**最近记录（2026-12-19 · V4.4 / 4a）** [按篇检索与追问](references/followup.md)、[脚本](scripts/followup.py)和[专项测试](tests/test_followup.py)已接入。search --per-note 每篇优先一处正文命中。followup 精确选章并验证当前原稿，默认不读转写。仅传 --archive 和 --range 后取相交片段，来源或分集冲突不返回转写。
+
+- 本地证据 `../视频总结/V4.4-验收/4a-mBihgCGH/final/`。regression.log 为最终回归。check.py、checks.json 和同名场景 JSON 记录三篇合成笔记、两个领域、同名章节及模拟原片失效。13 个文件摘要不变。冲突.json 保留笔记的左连接和字幕的内连接，分集.json 返回空转写。复验入口与初次失败见 [CHANGELOG](CHANGELOG.md)。
+- followup / reading / library / learning / navigation / obsidian / metadata / publish / queue 分别通过 18 / 2 / 11 / 12 / 14 / 10 / 8 / 9 / 6 项。按 AGENTS 语法检查、全量 138 项（含 90 秒合成片）和 SELFTEST 5/5 通过，无跳过。
+- 时间窗由调用方依据原文指定，语义分歧由宿主核对，原片可用性不联网探测。未测真实用户库、在线下载、新 ASR、跨平台、GUI 或真人追问效果。模型、选帧、九读及 B6.3 不变。远端 main 未获授权，保留本地提交。
+
+**上批记录（2026-12-19 · V4.3 / 3b）** [导出适配器](scripts/obsidian.py)、[专项测试](tests/test_obsidian.py)、[原创示例](examples/obsidian/Vault)和[新旧库指南](references/obsidian.md)已交付。obsidian 默认预览，--apply 需要本次 token，--detach 仅解除清单管理。源端删除不自动删除副本。逐文件替换，中断后先复核差异。
 
 - 本地证据 `../视频总结/V4.3-验收/3b-bcElizmr/final/` 内 regression.log、check.py、checks.json 和两套预览、应用、重复、退出 JSON。新库及带手改稿和设置的合成已有库退出后各 8 页、37 个链接与图片引用全部可达。两份原稿、图片、学习记录、已有设置与手改文件摘要不变。
 - obsidian / navigation / library / learning / metadata / publish / queue 分别通过 10 / 14 / 11 / 12 / 8 / 9 / 6 项。按 AGENTS 完成语法检查、全量 120 项（含 90 秒合成片）和 SELFTEST 5/5，无跳过。初测见 [CHANGELOG](CHANGELOG.md)。

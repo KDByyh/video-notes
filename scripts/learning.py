@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from library_index import Conflict, fingerprint
+from library_index import Conflict, article
 import metadata
 import queue_store
 import task
@@ -28,21 +28,6 @@ def timestamp(value):
         return value.astimezone(timezone.utc).isoformat()
     except (ValueError, OverflowError):
         raise Conflict('最近阅读时间需要含时区的 ISO 8601 日期时间') from None
-
-
-def article(lib, row, prior):
-    note = task.safe(lib.root / row['path'])
-    if not lib.accepts(note.parent) or not note.is_file():
-        raise Conflict('找不到原稿，请更新索引')
-    raw = note.read_bytes()
-    if fingerprint(token(raw), row['source_id'], row['note_id']) != row['fingerprint']:
-        raise Conflict('原稿与索引不一致，请先运行 index')
-    fields, _ = metadata.split(raw.decode('utf8'))
-    identity = metadata.inspect(note, lib.root, prior=prior, content=(raw, fields))
-    if (identity['status'] == 'unsupported' or identity['source_id'] != row['source_id']
-            or identity['note_id'] != (None if row['provisional'] else row['note_id'])):
-        raise Conflict('笔记标识已变更，请更新索引')
-    return fields
 
 
 def read_bytes(path):

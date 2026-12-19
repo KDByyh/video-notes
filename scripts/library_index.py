@@ -80,6 +80,22 @@ def fingerprint(digest, sid, nid):
     return hashlib.sha256(json.dumps([digest, sid, nid]).encode()).hexdigest()
 
 
+def article(lib, row, prior):
+    note = task.safe(lib.root / row['path'])
+    if not lib.accepts(note.parent) or not note.is_file():
+        raise Conflict('找不到原稿，请更新索引')
+    raw = note.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if fingerprint(digest, row['source_id'], row['note_id']) != row['fingerprint']:
+        raise Conflict('原稿与索引不一致，请先运行 index')
+    fields, _ = metadata.split(raw.decode('utf8'))
+    identity = metadata.inspect(note, lib.root, prior=prior, content=(raw, fields))
+    if (identity['status'] == 'unsupported' or identity['source_id'] != row['source_id']
+            or identity['note_id'] != (None if row['provisional'] else row['note_id'])):
+        raise Conflict('笔记标识已变更，请更新索引')
+    return fields
+
+
 def document(note, root, prior, old, rules):
     raw = note.read_bytes()
     fields, body = metadata.split(raw.decode('utf8'))
@@ -316,10 +332,10 @@ class Library:
             finally:
                 scratch.unlink(missing_ok=True)
 
-    def query(self, op, value, chapter=None, limit=5, length=240):
+    def query(self, op, value, chapter=None, limit=5, length=240, *, page_offset=None, per_note=False):
         if not value.strip() or not 1 <= limit <= 50 or not 1 <= length <= 4000:
             raise Conflict('需要查询词、1～50 条结果和 1～4000 字片段')
-        sql = '''SELECT n.note_id,source_id,path,title,provisional,ordinal,chapter,body,labels
+        sql = '''SELECT n.note_id,source_id,path,title,provisional,ordinal,chapter,body,labels,taxonomy,fingerprint
                  FROM notes n JOIN chapters c USING(note_id) WHERE '''
         params = []
         needle = ''
@@ -328,11 +344,25 @@ class Library:
                 raise sqlite3.DatabaseError('索引版本不符，请重建')
             if op == 'search':
                 needle = norm(value)
-                sql += 'instr(searchable,?)>0'
+                selection = 'instr(searchable,?)>0'
                 params.append(needle)
                 if len(needle)>=3 and has_fts(db) and supports_fts(db):
-                    sql += ' AND c.id IN (SELECT rowid FROM terms WHERE terms MATCH ?)'
+                    selection += ' AND c.id IN (SELECT rowid FROM terms WHERE terms MATCH ?)'
                     params.append('"'+needle.replace('"','""')+'"')
+                if per_note:
+                    # Only ordinal zero can match metadata alone. Rank IDs before fetching bodies.
+                    db.create_function('normalize_text',1,norm)
+                    sql += f'''c.id IN (
+                        SELECT id FROM (
+                            SELECT c.id, row_number() OVER (
+                                PARTITION BY c.note_id ORDER BY
+                                CASE WHEN ordinal=0 THEN instr(normalize_text(body),?)=0 ELSE 0 END,
+                                ordinal) AS position
+                            FROM chapters c WHERE {selection}
+                        ) WHERE position=1)'''
+                    params.insert(0,needle)
+                else:
+                    sql += selection
             elif op == 'find-source':
                 sid = resolve(value, local=True)
                 sql += 'source_id=? AND ordinal=0'
@@ -349,7 +379,12 @@ class Library:
             else:
                 raise ValueError('未知查询')
             rows = db.execute(sql+' ORDER BY path,ordinal LIMIT ?', (*params,limit))
-            results = [snippet(dict(row),needle,length) for row in rows]
+            if page_offset is not None:
+                # A follow-up needs one verified chapter. Ambiguous rows are for selection only.
+                rows = list(rows)
+                if len(rows) == 1:
+                    article(self, rows[0], None)
+            results = [snippet(dict(row),needle,length,page_offset) for row in rows]
             if op == 'related' and results:
                 info = db.execute('SELECT taxonomy FROM notes WHERE note_id=?',(value,)).fetchone()
                 confirmed = json.loads(info[0])['catalog']
@@ -380,17 +415,25 @@ def resolve(value, local=False):
     return sid
 
 
-def snippet(row, needle, length):
+def snippet(row, needle, length, page_offset=None):
+    row.pop('fingerprint')
+    row['domain'] = json.loads(row.pop('taxonomy'))['domain']
     body = row.pop('body')
     labels = row.pop('labels')
     pos = norm(body).find(needle)
-    if pos < 0:
+    label_hit = pos < 0
+    if label_hit:
         body = labels
         pos = max(0,norm(body).find(needle))
         times = []
     else:
         times = list(re.finditer(r'(?<![\d:])(?:\d+:)?\d{1,3}:[0-5]\d(?![\d:])',body))
     start = max(0,pos-min(60,length//4))
+    if page_offset is not None:
+        start = pos = page_offset
+        row['next_offset'] = start+length if start+length < len(body) else None
+        times = [m for m in times if start <= m.start() and m.end() <= start+length]
+    row['offset'] = None if label_hit else start
     row['time'] = min(times,key=lambda m:abs(m.start()-pos))[0] if times else None
     row['snippet'] = body[start:start+length]
     row['provisional'] = bool(row['provisional'])

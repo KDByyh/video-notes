@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-19 · V4.4 / 4a 单篇分段追问
+
+- [单篇指南](references/followup.md)与 SKILL 入口接入 search --per-note 和 followup。复用 show、学习记录的原稿校验和 evidence.lookup。按章节分页，按显式时间窗核对来源、分集和相交转写。新存档保留来源文件中的 part 和 source_id。区分字幕、原始识别及处理文本。遇到未命中、重名、未知来源、存档缺失或损坏、原片失效和分集冲突时说明可用边界。
+- 证据目录 `../视频总结/V4.4-验收/4a-mBihgCGH/`。red.log 初测命令缺失且测试将整数直接传给子进程，改用字符串。first.log 的检查把提示中的「原话」误判为转写泄露，改查具体测试值和 segments。初轮 137 项通过后，检索.json 暴露前三条全来自同一篇，distinct-red.log 记录缺少按篇选择。新增按篇选项后 final/检索.json 对应三篇的正文命中，保留原逐章检索。
+- 从仓库根运行 `python3 -m unittest discover -s tests -p test_followup.py -v` 通过 18 项。按 AGENTS 语法检查、全量 138 项与 SELFTEST PASS，见 final/regression.log。独立复验可把 final/check.py 复制到新的空证据目录，从仓库根运行其路径。合成字幕窗口 [13,17) 只取两条，两个边界外片段均排除。三篇原稿、来源、索引、学习记录与私有材料等共 13 个文件 SHA-256 不变。未实测真实视频、真人效果或语义冲突自动判断。
+
 ## 2026-12-19 · V4.3 / 3b 可选 Obsidian 导出
 
 - 新增 [obsidian 子命令](references/obsidian.md)，复用 3a 的已确认关系与相对链接。显式选择独立 Vault 及子目录，先预览再按摘要确认。复制公开稿、引用 JPG 和导航。保护陌生文件、手改稿、Learning 及全局设置。退出只移除清单。新增[原创示例](examples/obsidian/Vault)和关系配置。

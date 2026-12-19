@@ -1,6 +1,7 @@
 """Optional local JSONL archive, kept outside the published note."""
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -26,14 +27,24 @@ def segments(path):
         yield dict(start=float(m[1]),end=float(m[2]),kind=kind,text=m[3])
 
 
+def valid_interval(row):
+    return (isinstance(row,dict)
+            and all(type(row.get(k)) in (float,int) and math.isfinite(row[k]) for k in ('start','end'))
+            and 0 <= row['start'] < row['end'])
+
+
 def archive(source, transcript, target):
-    url = json.loads(source.read_text(encoding='utf8'))['url']
+    info = json.loads(source.read_text(encoding='utf8'))
+    origin = dict(source=info['url'])
+    for key in ('part','source_id'):
+        if info.get(key) is not None:
+            origin[key] = info[key]
     rows = list(segments(transcript))
-    if not rows or not url or any(not 0<=s['start']<s['end'] for s in rows):
+    if not rows or not origin['source'] or not all(map(valid_interval,rows)):
         raise ValueError('缺少可用的转写或来源')
     with safe(target).open('x',encoding='utf8') as out:
         for s in rows:
-            print(json.dumps(dict(s,source=url),ensure_ascii=False),file=out)
+            print(json.dumps(dict(s,**origin),ensure_ascii=False),file=out)
 
 
 def lookup(path, start, end):
@@ -42,6 +53,8 @@ def lookup(path, start, end):
     with path.open(encoding='utf8') as f:
         for line in f:
             s = json.loads(line)
+            if not valid_interval(s):
+                raise ValueError('无效转写区间')
             if s['start']<end and s['end']>start:
                 yield s
 
@@ -59,7 +72,7 @@ def main():
             archive(*args.store,path)
             return 0
         a,b = args.range
-        if not 0<=a<b:
+        if not 0<=a<b or not math.isfinite(b):
             ap.error('需原片起止秒数')
         found = False
         for row in lookup(path,a,b):
@@ -69,7 +82,7 @@ def main():
             return 0
         print('没有该段转写证据。请查笔记时间轴、相对路径截图及原片。', file=sys.stderr)
         return 1
-    except (OSError,ValueError,KeyError,TypeError) as err:
+    except (OSError,ValueError,KeyError,TypeError,OverflowError) as err:
         ap.error(str(err))
 
 
