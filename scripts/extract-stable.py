@@ -23,7 +23,7 @@ import task
 import tempfile
 import atexit
 import signal
-from frame_clock import duration, times as ticks
+from frame_clock import duration, frame, times as ticks
 import subprocess
 import sys
 from pathlib import Path
@@ -41,15 +41,10 @@ def scene_candidates(src: Path, threshold: float) -> list[float]:
 
 
 def grab(src: Path, t: float, width: int, out: Path) -> float | None:
-    p = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "info", "-y", "-ss", f"{max(t, 0):.3f}",
-         "-i", str(src), "-frames:v", "1", "-vf", f"showinfo,scale={width}:-2", "-q:v", "2",
-         str(out)],
-        capture_output=True, text=True)
-    stamp = next(ticks(p.stderr.splitlines()), None)
-    if p.returncode or stamp is None or not out.exists():
+    try:
+        return frame(src, max(t, 0), out, width, overwrite=True)
+    except (ValueError, subprocess.CalledProcessError):
         return None
-    return float(f"{max(t, 0):.3f}") + float(stamp)
 
 
 def diff(a: Path, b: Path) -> float:

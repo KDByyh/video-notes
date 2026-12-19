@@ -11,18 +11,18 @@ from __future__ import annotations
 
 import argparse
 import quality
+import image_paths
+import task
 from plan import LIMITS
 import json
 import re
 import sys
 from pathlib import Path
 
-IMG = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
 CAPTION = re.compile(r"^\*(\d{2}):(\d{2})\s+(.+?)（(\d{1,4})P）\*$")
 CITE = re.compile(r"（(画面|讲述)\s*(\d{1,2}:\d{2})）")
 HEAD = re.compile(r"^(#{1,3})\s+(.+)$")
-# 新命名 images/03-06-48-融资结构图.jpg；旧命名 images/03-融资结构图.jpg
-NEW_NAME = re.compile(r"^images/(\d{2})-(\d{2})-(\d{2})-(\d{2})-.+\.jpg$")
+# 新命名 images/03-00-06-48-融资结构图.jpg；旧命名 images/03-融资结构图.jpg
 OLD_NAME = re.compile(r"^images/\d{2}-.+\.jpg$")
 
 
@@ -48,12 +48,32 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
+    try:
+        a.note = task.cli_path(a.note)
+        if a.work:
+            a.work = task.cli_path(a.work)
+            if not a.work.is_dir():
+                raise ValueError(f"工作目录不存在 {a.work}")
+        work = a.work or a.note.parent
+        plan = task.cli_path(a.plan) if a.plan else task.safe(work/"plan.json")
+        idx = task.safe(work/"frames_index.txt")
+        if a.budget_log:
+            a.budget_log = task.cli_path(a.budget_log)
+    except (ValueError, OSError) as exc:
+        if a.json:
+            print(json.dumps(dict(ok=False, quality=dict(original_complete=False),
+                                  file=str(a.note), numbers={}, fails=[str(exc)], warns=[]),
+                             ensure_ascii=False))
+        else:
+            print(f"[FAIL] {exc}")
+        return 1
+
     if not a.note.is_file():
         print(f"[FAIL] 找不到笔记：{a.note}", file=sys.stderr)
         return 2
 
     text = a.note.read_text(encoding="utf-8", errors="replace")
-    lines = text.splitlines()
+    lines = list(image_paths.prose(text.splitlines()))
     base = a.note.parent
     fails, warns, nums = [], [], {}
 
@@ -68,12 +88,19 @@ def main() -> int:
         fails.append(f"H1+H2 小节只有 {h12} 个，骨架没铺开（模板要求 ≥4）")
 
     # 2) 图片引用：存在 + 宽度 + 命名
-    refs = IMG.findall(text)
+    refs = []
     sizes, config, captions = {}, {}, {}
     pending = None
     for line in lines:
-        if match := IMG.search(line):
-            pending = match[1]
+        try:
+            found = list(image_paths.references(line, base))
+        except ValueError as exc:
+            fails.append(str(exc))
+            pending = None
+            continue
+        if found:
+            refs.extend(found)
+            pending = found[-1]
         elif pending and (cap := CAPTION.match(line.strip())):
             captions[pending] = cap
             pending = None
@@ -81,14 +108,11 @@ def main() -> int:
             pending = None
     missing, narrow, oldname = [], [], []
     for r in refs:
-        if not re.fullmatch(r"images/[^/\\]+[.]jpg", r) or (base/"images").is_symlink() or (base/r).is_symlink():
-            fails.append(f"非法图片路径 {r}")
-            continue
         f = base / r
         if not f.is_file():
             missing.append(r)
             continue
-        if OLD_NAME.match(r) and not NEW_NAME.match(r):
+        if OLD_NAME.match(r) and not image_paths.STAMP.fullmatch(r):
             oldname.append(r)
         size = jpeg_size(f)
         if not size:
@@ -106,7 +130,6 @@ def main() -> int:
         fails.append(f"图片宽度 <{a.min_width}：{narrow[:5]}")
     if len(set(refs)) != len(refs):
         warns.append("有图片被重复引用")
-    plan = a.plan or (a.work or base)/"plan.json"
     if a.plan or plan.exists():
         config = json.loads(plan.read_text(encoding="utf8"))
         images = config["images"]
@@ -133,7 +156,6 @@ def main() -> int:
         warns.append(f"图注 {len(caps)} 条 < 图片 {uniq} 张，可能有图无注")
 
     # 4) 图注时间必须真的落在抽帧索引里
-    idx = (a.work or base) / "frames_index.txt"
     if idx.is_file():
         have = set()
         for l in idx.read_text(encoding="utf-8", errors="replace").splitlines():

@@ -14,6 +14,22 @@ def safe(path):
     return p
 
 
+def cli_path(path):
+    """Normalize explicit CLI paths without collapsing a symlink followed by .."""
+    p = Path(path)
+    current = Path(p.anchor) if p.is_absolute() else Path.cwd()
+    for part in p.parts[1:] if p.is_absolute() else p.parts:
+        if part == '..':
+            if not current.is_dir():
+                raise ValueError(f'路径中的目录不存在 {current}')
+            current = current.parent
+        else:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f'路径包含链接 {current}')
+    return safe(current)
+
+
 def identity(p):
     st = p.stat()
     return [st.st_dev, st.st_ino]
@@ -124,13 +140,13 @@ def prepare(w, s):
 
 
 def main(op, work, *args):
-    w = safe(work)
+    w = cli_path(work)
     if op == 'init':
         init(w)
     elif op == 'stage':
-        stage(w, safe(args[0]))
+        stage(w, cli_path(args[0]))
     elif op == 'check':
-        check(w, safe(args[0]))
+        check(w, cli_path(args[0]))
     elif op == 'record':
         record(w, args[0], args[1], args[2] == '1')
     elif op == 'outputs':
@@ -142,7 +158,7 @@ def main(op, work, *args):
     elif op == 'cleanup':
         cleanup(w)
     elif op == 'prepare':
-        prepare(w, safe(args[0]))
+        prepare(w, cli_path(args[0]))
     else:
         raise ValueError(op)
 

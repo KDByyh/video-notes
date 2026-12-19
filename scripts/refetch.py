@@ -1,24 +1,13 @@
 """Recover missing frames or populate a new stage from a previous article."""
 import argparse
-import re
+import image_paths
 import subprocess
 import sys
 
-import frame_clock
+from frame_clock import frame
 import material
 import quality
 import task
-
-
-def frame(src, seconds, dst, width=None):
-    filters = 'showinfo' + (f',scale={width}:-2' if width else '')
-    result = subprocess.run(['ffmpeg','-nostdin','-v','info','-n','-ss',str(seconds),
-                             '-i',src,'-map','0:v:0','-frames:v','1','-vf',filters,
-                             '-q:v','2',dst],check=True,capture_output=True)
-    pts = next(frame_clock.times(result.stderr.decode(errors='replace').splitlines()),None)
-    if not dst.is_file() or pts is None:
-        raise ValueError('指定时刻没有画面')
-    return round(seconds+float(pts),9)
 
 
 def run(a):
@@ -32,15 +21,24 @@ def run(a):
         raise ValueError('正文必须在 STAGE')
     source = quality.load((old if a.revision else w)/'source.json')
     records = quality.load(old/'images.json')
+    if not isinstance(records, dict):
+        raise ValueError('images.json 应为逐图记录对象，请先修复')
     body = a.note.read_text(encoding='utf8')
     jobs = {}
-    for ref in re.findall(r'!\[[^\]]*\]\((images/[^)]+)\)',body):
-        match = re.fullmatch(r'images/\d+-(\d+)-(\d\d)-(\d\d)-([^/\\]+)\.jpg',ref)
-        if not match:
-            raise ValueError('图片路径或时间戳不合法')
-        if not (s/ref).exists():
+    for line in image_paths.prose(body.splitlines()):
+        for ref in image_paths.references(line, s):
+            if (s/ref).exists() or ref in jobs:
+                continue
+            match = image_paths.STAMP.fullmatch(ref)
+            if not match:
+                raise ValueError(f'图片路径缺少有效时间戳，无法补图 {ref}')
             h,m,sec = map(int,match.groups()[:3])
-            t = records.get(ref,{}).get('seconds',3600*h+60*m+sec)
+            record = records.get(ref,{})
+            if not isinstance(record, dict):
+                raise ValueError(f'images.json 记录无效 {ref}')
+            t = record.get('seconds',3600*h+60*m+sec)
+            if type(t) not in (float, int) or not 0 <= t < float('inf'):
+                raise ValueError(f'images.json 时间无效 {ref}')
             jobs[ref] = (t,match[4])
             print(ref,t)
     if a.dry_run or not jobs:
@@ -70,7 +68,7 @@ def run(a):
 if __name__=='__main__':
     ap = argparse.ArgumentParser()
     for arg in ('work','stage','note'):
-        ap.add_argument(arg,type=task.safe)
+        ap.add_argument(arg)
     ap.add_argument('--input')
     ap.add_argument('--revision',action='store_true')
     ap.add_argument('--preview',action='store_true')
@@ -78,6 +76,7 @@ if __name__=='__main__':
     ap.add_argument('--dry-run',action='store_true')
     args = ap.parse_args()
     try:
+        args.work, args.stage, args.note = map(task.cli_path, (args.work,args.stage,args.note))
         run(args)
     except material.Decision as e:
         print(e,file=sys.stderr)

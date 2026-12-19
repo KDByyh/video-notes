@@ -14,6 +14,8 @@
 | 投递 | [本地服务](webhook/hook_server.py) 与 [全局队列](scripts/queue.py) | 保留主动触发，更新时防止覆盖并发投递 |
 | 知识库 | Markdown、图片、来源及帧索引文件 | 可选 SQLite、概念关联、Obsidian 和按需检索 |
 
+V4.1 已实现的单篇约定见 [图片路径与补图](references/quality.md#图片路径与补图)。[image_paths.py](scripts/image_paths.py) 提供文件名规范化、正文图片解析和边界检查。组装调用校验器，补图与校验共用解析结果。[frame_clock.py](scripts/frame_clock.py) 以第一路视频流的起点和时间基选择实际帧。稳定帧、补图和离线候选共用取帧实现。普通间隔抽帧仍以首帧为零点，帧索引存九位小数秒。
+
 以下为目标设计。文件名、字段和状态是首版建议契约，尚未构成可调用接口。
 
 ## 2. 组件与执行顺序

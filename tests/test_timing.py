@@ -15,7 +15,7 @@ def run(*args, **kw):
     return subprocess.check_output(args, text=True, **kw)
 
 
-def audit(rate='10', duration=90, offset=0, mode='interval'):
+def audit(rate='10', duration=90, offset=0, mode='interval', negative_audio=False):
     from PIL import Image
     for tool in ('ffmpeg','ffprobe','bash'):
         if not shutil.which(tool):
@@ -31,10 +31,13 @@ def audit(rate='10', duration=90, offset=0, mode='interval'):
         for n in range(count):
             bits = [(0 if mode=='stable' else n) >> b & 1 for b in range(12)] + [int(n/fps >= 85)]
             frames.extend(b''.join(bytes([230 if bit else 16])*16 for bit in bits)*64)
-        subprocess.run(['ffmpeg','-v','error','-f','rawvideo','-pix_fmt','gray',
+        audio = (['-itsoffset','-0.007','-f','lavfi','-i',f'sine=d={duration}']
+                 if negative_audio else [])
+        subprocess.run(['ffmpeg','-v','error',*audio,'-f','rawvideo','-pix_fmt','gray',
                         '-s','208x64','-r',rate,'-i','-','-c:v','ffv1',
+                        '-c:a','pcm_s16le','-avoid_negative_ts','disabled',
                         '-output_ts_offset',str(offset),src],input=frames,check=True)
-        pts = json.loads(run('ffprobe','-v','error','-show_frames','-show_entries',
+        pts = json.loads(run('ffprobe','-v','error','-select_streams','v:0','-show_frames','-show_entries',
                             'frame=best_effort_timestamp_time','-of','json',src))['frames']
         times = [float(frame['best_effort_timestamp_time']) for frame in pts]
         assert abs(times[0]-offset)<.001
@@ -87,6 +90,15 @@ class SourceTime(unittest.TestCase):
                     self.assertLessEqual(max(row['error'],row['raw_error']),.00001,row)
                 if duration==90:
                     self.assertTrue(rows[-1]['final'])
+
+    def test_negative_container_start(self):
+        for mode in ('interval','stable'):
+            with self.subTest(mode=mode):
+                rows = audit('10',8,mode=mode,negative_audio=True)
+                self.assertEqual(len(rows), 1 if mode == 'stable' else 8)
+                for row in rows:
+                    self.assertTrue(row['display_ok'],row)
+                    self.assertEqual((row['error'],row['raw_error']),(0,0))
 
     def test_static(self):
         rows = audit('10',8,0,'stable')

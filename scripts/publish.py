@@ -103,7 +103,7 @@ def publish(w, s):
 
 if __name__ == '__main__':
     try:
-        work, stage = map(task.safe, sys.argv[1:])
+        work, stage = map(task.cli_path, sys.argv[1:])
         publish(work, stage)
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as err:
         sys.exit(f'[FAIL] {err}')

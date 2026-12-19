@@ -326,7 +326,7 @@ flowchart TD
 | `scripts/extract-stable.py` | 稳定帧提取：scene 找版面变化 → 延迟定格 → 相邻帧对比确认已静止 |
 | `scripts/pick-images.py` | 按帧号选图并生成带时间戳的文件名 |
 | `scripts/check-notes.py` | 成品自检器：图片/图注/时间轴/清理/出处，PASS/FAIL + 量化数字 |
-| `scripts/refetch.sh` | 按图片名里的时间戳从原视频补回缺失或低清的图 |
+| `scripts/refetch.sh` | 按视频流时间补回缺图，升级画质需另建修订，见[路径与补图](references/quality.md#图片路径与补图) |
 | `scripts/crop-zoom.sh` | 裁公式/代码区域并放大；`--info` 给四块坐标，`--quadrants` 切四块 |
 | `scripts/verify-code.py` | 校验 Markdown 里的代码/LaTeX 块（python/bash/json/js/latex） |
 | `scripts/transcribe.py` | GPU 自适应转写（自动挂 CUDA DLL、自动选缓存模型），产逐句稿/合并稿/SRT |
