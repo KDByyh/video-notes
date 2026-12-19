@@ -8,12 +8,13 @@
 
 ---
 
-```markdown
+````markdown
 # 任务卡
 
 - 视频：{标题} · {时长} · {BVID}
-- 类型：{tutorial|explainer|opinion|interview|mathcode}
-  骨架：references/summary-template-{类型}.md
+- 深度：{quick|standard|deep}
+- 类型：{tutorial|explainer|opinion|interview|math-code}
+- 按 references/summary-template.md 选择唯一骨架（math-code 对应 mathcode 文件）
 - 转写：{WORK}/transcript_col.md（**先读这份**）；要精查某句回 {WORK}/transcript.txt 的 [起-止]
 - 帧索引：{WORK}/frames_index.txt（f_00012.jpg → 00:06:48，第三列是精确秒数）
 - 拼图：{WORK}/sheets/sheet_001.jpg …（**只用来定位，不抄字**）
@@ -21,13 +22,13 @@
 - 输出：{STAGE}/{短名}-视频总结.md，图片放 {STAGE}/images/
 
 ## 硬规则（照做，别发挥）
-- 先读 {WORK}/plan.json，按 images 配图，少图在 reason 说明。合计读图 ≤9。
+- 先读 {WORK}/plan.json，按 images 配图，少于目标在 images.reason 说明，不能突破范围。合计读图 ≤9。
 
-- 图注格式：`*06:48 内容（1080P）*`，四段齐全
+- 图注格式：`*06:48 内容（1080P）*`，按源高度标注
 - 图片命名：用 `pick-images.py` 生成 `NN-HH-MM-SS-slug.jpg`，不要手写名字
 - 数字必须标出处：`（画面 06:48）` 或 `（讲述 12:10）`，两者不能混
 - 语音与画面冲突 → 以画面为准；都对不上写「存疑」+ 时间点
-- 没有证据不补写；不确定就留白，别编
+- 没有证据不补写；存疑写时间、原因和受影响结论
 
 ## 读图预算（硬约束，超了先说）
 
@@ -37,18 +38,17 @@
 | 单帧 | ≤6 张 | 追加 `frame 12` |
 | 裁切 | ≤4 张 | 追加 `crop 1` |
 
-顺序永远是：拼图定位 → 只对要写进正文的数字/公式回读单帧 → 认不清再 `crop-zoom.sh` 放大。
+主任务与子任务共用预算和日志，重看计入。先复用已读观察，再按需拼图定位、单帧确认、裁切看小字。零图任务跳过图片步骤，保留空日志，注明实际文字依据。
 
-## 分层阅读与测量
-写作前标注章节、必要画面和核查问题。先用拼图找步骤变化，再把单帧预算优先留给关键参数、冲突和最终结果。没有读图价值时可提前停止。记录读图类型与帧号。只用源高度标注画质，不能用放大后的高度。
-教程用概览、知识地图、核心步骤、时间轴、追问。标明 AI 补充、存疑及原因。转写存档默认关闭。按 README 记录对照数据，未知指标留空。
+## 交稿核对
+按概览、知识地图、核心内容、时间轴、追问组织。对照入口逐项回查对象、关键值、执行后结果与来源时间。补入正文或图注，只保留有助理解、复现或排错的字段。区分原片、AI 补充与推论。
 
 ## 完事必跑
 
 ```bash
 python {skill}/scripts/check-notes.py "{STAGE}/{短名}-视频总结.md" --work "{WORK}" \
   --budget-log "{WORK}/readlog.txt"
-# PASS 才算完；FAIL 自己修，别交给编排者猜
+# FAIL 修复后重检，逐条处理 WARN。分别回报文件结果、内容缺口和原目标状态
 ```
 
 数学/代码类再加：
@@ -63,4 +63,4 @@ python {skill}/scripts/verify-code.py "{STAGE}/{短名}-视频总结.md"
 - 删素材、重新下载、联网
 - 编造画面里没有的内容
 - 把整段转写贴进正文
-```
+````

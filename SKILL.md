@@ -22,10 +22,10 @@ whenToUse: 用户给出视频链接/BV 号并想要文字总结、要点、时�
 | 产物目录 | `视频总结/<短名>-<BV或ID>/` |
 | 图片 | `images/NN-HH-MM-SS-内容.jpg`（序号-时-分-秒-slug），按 WORK/plan.json 配图，用 `pick-images.py` 生成，正文用相对路径引用 |
 | 正文 | `<标题>-视频总结.md` 或 `index.md`，按对应类型模板写 |
-| 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，四段齐才算合规 |
-| 抽帧宽度 | 默认 **1920**，文件下限 1280。按源高度标注，关键文字逐图核实 |
+| 图注 | `*06:48 内容（1080P）*`——时间 + 内容 + 画质来源，按实际来源标注 |
+| 抽帧宽度 | 按计划，录屏默认 **1920**，文件下限 1280。按源高度标注，关键文字逐图核实 |
 | 清理 | 仅 python3 scripts/task.py cleanup WORK 按清单处理。禁止自行删除音视频或旧帧。 |
-| 自检 | 收尾跑 `check-notes.py`，**PASS 才算写完** |
+| 自检 | 收尾跑 `check-notes.py`，文件 PASS 后另核对内容和原目标 |
 | 读图预算 | 拼图 ≤3 张 + 单帧 ≤6 张 + 裁切 ≤4 张，**总读图不超过 9 次** |
 
 ## 队列模式（跨工作区）
@@ -51,7 +51,7 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 ```
 
 - 条目定位：纯数字按行号（1 起），否则按 `id`。
-- 每条按本 skill 正常流程做完后 `done --out <产物目录>`；跑不动就 `fail --note`，别留 pending 挂着。
+- 每条核对内容、发布成功且原目标满足后 `done --out <产物目录>`；跑不动就 `fail --note`，别留 pending 挂着。
 - 产物落在**当前工作区**的 `视频总结/<短名>-<BV或ID>/`——队列在全局，产物在本地，这是故意的。
 - 服务端只有一处：`webhook/hook_server.py`（`pythonw` 常驻，计划任务 `dsh-hook-server` 保活），`curl 127.0.0.1:8765/health` 能看到队列路径与条数。
 - 数据目录可用环境变量 `VIDEO_NOTES_QUEUE_DIR` 覆盖（自测、开第二条队列时用）。
@@ -71,17 +71,11 @@ python <skill>/scripts/queue.py rm --match 关键词             # 批量删（�
 - **要认画面里的字**（软件演示、报告、参数表）→ `scripts/fetch-hd.sh`，因为插件抽帧固定 640 宽。
 - 先用 fetch-hd.sh 创建全新 WORK，再向 WORK 转写，输入放外部。仅转写用 python3 scripts/task.py init WORK。
 
-**再判类型**，选对应模板（选错类型是这类笔记最常见的失败模式）：
+先按[模板入口](references/summary-template.md)分别选深度 quick / standard / deep 和类型 tutorial / math-code / interview / explainer / opinion，只加载对应骨架。写作前标出章节、必要画面和核查问题。
 
-| 类型 | 判断特征 | 模板 | 抽帧 |
-| --- | --- | --- | --- |
-| 教学 / how-to | 有操作步骤、软件界面、命令 | `summary-template-tutorial.md` | `interval` |
-| 科普 / explainer | 讲机制、讲原理、给数据 | `summary-template-explainer.md` | `interval` |
-| 观点 / 评论 | 有明确主张，靠论证说服你 | `summary-template-opinion.md` | `interval` |
-| 访谈 / 播客 | 多人在说话，观点分散 | `summary-template-interview.md` | `interval` |
-| 数学 / 代码 | 有公式推导、代码逐行演示 | `summary-template-mathcode.md` | **`stable`** |
+在新路径生成计划，例如 `python3 scripts/plan.py standard tutorial > task-plan.json`。图文任务用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK` 创建工作目录，后续按 WORK/plan.json 执行。math-code 强制 stable，其余按预设。无计划的旧任务沿用原参数。
 
-混合型按「主体 70%」归类，次要部分用该模板的附加小节承接，别把两套骨架硬拼。
+纯口述访谈无关键画面时用 `python3 scripts/plan.py quick interview --zero` 生成计划。图文降级另用原深度、类型加 `--choice text`。零图用 task.py init 创建新 WORK，保存计划为 WORK/plan.json，记录真实来源 source.json，保留空读图日志，跳过抽帧、读图和选图。
 
 ### 1. 音频与转写
 
@@ -116,14 +110,14 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 - `EVERY=auto` 时脚本按全片分段，在各段中点附近选择解码原帧，**一次就铺满全片**。
 - 档位见 `references/presets.md`：口播 talk / 录屏 screen / 板书 board。
 - 脚本自检分辨率、抽帧、拼 4×4 图、生成两份索引，按登记清理下载副本，KEEP_VIDEO=1 可保留。
-- **长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。
+- **非数学代码类长视频（>40 分钟）或空镜多**：用 `interval`。`scene` 在 `-frames:v` 上按时间顺序截断，只覆盖前段；打满 MAXF 时脚本会告警。
 - **数学/代码**：`MODE=stable`，`MAXF=120~160`，`SETTLE=3`。
 
   ```bash
   MAXF=150 SETTLE=3 bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 stable
   ```
 
-  `stable` 用 scene 检测找版面变化，再往后 `SETTLE` 秒取帧，最后比对相邻两帧像素差确认「已定格」——拿到的是已经写完的版面，不是推导写到一半的中间态。
+  `stable` 用 scene 检测找版面变化，再往后 `SETTLE` 秒取帧，最后比对相邻两帧像素差确认「已定格」——仍需确认版面是否写完。
 
   | 症状 | 调法（本机实测值） |
   | --- | --- |
@@ -143,26 +137,25 @@ bash <skill>/scripts/fetch-hd.sh "URL" WORK auto 1920 interval
 
 1. 读 `transcript_col.md` 合并稿（行数比逐句稿少一个数量级），必要时回查 `transcript.txt` 的具体时间点。
 2. 读 `sheets/` 拼图定位结构（每张 16 格）。**拼图只用来定位，不用来抄字**。
-3. 只对要写进总结的数字、型号、报告结论，回读对应的 `frames/f_*.jpg` 单帧。
-4. 挑图技巧：把候选帧拼成一张 4×4 的"候选印相纸"，一次读图确认全部候选，避免逐张试读。
+3. 单帧优先留给改变结果的参数、冲突和最终状态。候选拼图也计入预算。
 
 ### 4. 写正文
 
-按类型选模板（`references/summary-template.md` 是总入口）：结论先行 → 主线 → 时间轴 → 数字（标出处）→ 存疑。
+按[模板入口](references/summary-template.md)写概览、知识地图、核心内容、时间轴和追问。交稿前用已读证据回查对象、关键值、执行后结果及来源时间。补到正文或图注，无法确认就注明影响。区分原片、AI 补充与推论。
 
-**数学/代码额外一步**：把誊写出的代码块和 LaTeX 块过一遍校验，`能编译`是唯一客观门槛。
+**数学/代码**另查代码与 LaTeX 结构，语法通过不能证明语义或运行结果。
 
 ```bash
 python <skill>/scripts/verify-code.py NOTES.md            # 全部块
 python <skill>/scripts/verify-code.py NOTES.md --lang latex
 ```
 
-FAIL 的块要么修，要么在正文里标红说明未验证——不要沉默通过。
+失败块回查原片并修正，无法核实则只描述用途和缺口，不交付错误代码。
 
 ### 5. 选图 → 落盘 → 自检
 
 先运行 `STAGE=$(python3 scripts/task.py stage WORK DEST)`。下文 STAGE 指返回路径，只在该目录写 index.md 或 <标题>-视频总结.md。
-**先按时间点选图**（文件名自带时间戳，缺图才能补）：
+**图文任务先按时间点选图**（文件名自带时间戳，缺图才能补）：
 
 ```bash
 python <skill>/scripts/pick-images.py WORK STAGE \
@@ -170,17 +163,17 @@ python <skill>/scripts/pick-images.py WORK STAGE \
 # 输出 images/01-00-06-48-融资结构图.jpg …
 ```
 
-**最后跑自检，PASS 才算写完**：
+**落盘后检查文件**：
 
 ```bash
 python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work "WORK"
-# 图片缺失/宽度不足/数量越界/图注格式/时间轴错位 → FAIL，退出码 1
+# 图片缺失/宽度不足/数量越界/非法路径 → FAIL，退出码 1。另核对图注与时间告警
 ```
 
-- 有 FAIL 就修，别解释。
+- FAIL 保留暂存目录，查明原因后修复重试。
 - WARN 逐条判断：旧命名（老产物）、图注时间不在索引（多半是四舍五入，回查 `frames_index.txt` 的第三列秒数）都属于要处理的信号。
 - 缺图不用重跑全片：`bash <skill>/scripts/refetch.sh WORK STAGE "STAGE/<标题>-视频总结.md"` 按文件名里的时间戳从原视频补回来。
-- 数学/代码类额外跑 `verify-code.py`，失败块已修或标红。
+- 数学/代码类额外跑 `verify-code.py`，失败须处理后重检。
 
 ### 6. 读图预算（可观测，不是口号）
 
@@ -190,22 +183,13 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work "W
 python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WORK --budget-log WORK/readlog.txt
 ```
 
-超预算（拼图 >3 / 单帧 >6 / 裁切 >4 / 合计 >9）会给 WARN，说明你在逐帧试错，回去用拼图定位。
+超预算（拼图 >3 / 单帧 >6 / 裁切 >4 / 合计 >9）普通任务会 FAIL。重看计入，接近上限就停止新增读取，保留真实日志。
 
 ### 7. 长视频可派子代理（可选）
 
 >60 分钟、帧多、图多时，把 `references/task-template.md` 填成 `WORK/task.md` 再派出去，主上下文只留路径。
 派发话术只有一句：「先读 `WORK/task.md`，按它执行。」——别复述、别补充。
 没有子代理能力就原地自己做，行为一致；**不要为了隔离而牺牲类型判断**（那需要全局上下文）。
-
-## 档位
-
-| 档 | 行为 | 用时 |
-| --- | --- | --- |
-| quick | 合并稿 + 章节骨架 + 5 张图 | 5~8 分钟 |
-| standard | 上面这套（14 张图、精读关键段） | 10~15 分钟 |
-| deep | 全段精读 + 逐命令核对 + 20 张图 | 25~35 分钟 |
-| math-code | `stable` 抽帧 + 裁切放大 + LaTeX/代码校验 | 20~40 分钟（帧多、要回读） |
 
 ## 不要做
 
@@ -220,7 +204,7 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 ## 失败分支
 
 **退出码约定**：`0` 正常 / `2` 依赖缺失（装依赖后重跑）/ `3` **需用户决策，停下来把话术原样转给用户，禁止自行降质** / `4` 素材不足（说明后问要不要硬做）。
-**只有 3 允许停下来问用户**，其余情况自行降级并把 WARN 记进正文。
+先排查可恢复错误，未经选择不降低原目标。
 
 | 退出码 | 现象 | 处理 |
 | --- | --- | --- |
@@ -234,8 +218,8 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | 0 | GPU 不可用 | 脚本自动降级 CPU；要开 GPU 执行 `pip install -r requirements-cuda.txt`（自动挂 DLL，不用装 CUDA Toolkit） |
 | 0 | 报 `cublas64_12.dll is not found` | 同上；或显卡驱动过旧，先更新驱动 |
 | 0 | 模型下载卡住 | 确认 `HF_ENDPOINT` 指向镜像（脚本默认 `hf-mirror.com`） |
-| 0 | 视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
-| 0 | 画面大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
+| 0 | 非数学代码类视频超 40 分钟 | 用 `MODE=interval`，`EVERY=auto` 会自动铺满；`scene` 会截断 |
+| 0 | 非数学代码类大量空镜/转场 | 场景检测被转场吃满配额，改 `interval` 均匀采样 |
 | 0 | 多 P / 合集 | 用完整 `?p=` 参数，确认下载的是目标分 P |
 | 直播回放 / 无法下载 | 只做 probe 说明情况，不编造内容 |
 | `stable` 模式候选点过少 | 板书是渐变、`mpdecimate` 认为是同一帧；调低 `MPHI=512 MPLO=200`，或缩 `SETTLE` |
@@ -271,16 +255,13 @@ python <skill>/scripts/check-notes.py "STAGE/<标题>-视频总结.md" --work WO
 | `README.md` | 对外介绍与安装使用说明 |
 | `AGENTS.md` | 维护约定：每次改动必须提交推送 |
 
-### 任务计划
-在新路径运行 `python3 scripts/plan.py quick tutorial > task-plan.json`，再用 `PLAN=task-plan.json bash scripts/fetch-hd.sh URL WORK`。写作先读 WORK/plan.json，校验传 --work WORK。quick 目标 5（1～5）、standard 目标 14（10～15）、deep 目标 20（1～20），少于目标在 images.reason 记录证据不足原因。纯访谈用 interview --zero。每次读图追加 WORK/readlog.txt，拼图 3、单帧 6、裁切 4、合计 9 次封顶。math-code 强制 stable。无计划时沿用旧参数。
-
 ### 发布与恢复
-检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。只有 PUBLISHED 或 REUSED 后才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。
+检查完运行 `bash scripts/assemble-notes.sh WORK "$STAGE"`。脚本要求 WORK/source.json 含公开 url，严格检查实际正文及代码，整目录无覆盖发布。仅内容核对完成、原目标满足且返回 PUBLISHED 或 REUSED 才用 queue.py done ID --out DEST。保留原 STAGE 路径供重试。手改或来源冲突时保留原目录，另开任务和修订目录。清理警告单独处理。
 
 投递只入队。claim 按行号或 ID 将 pending 改为 processing，打印稳定 ID。恢复时用 list --all --json 找到原 ID，按 ID 回写。队列损坏时按报错行号修复，勿跳行重写。更新脚本后重启现有 webhook 进程以启用共享锁。
 
 ### 中文证据核对
 优先使用经核对、时间与当前分集一致的字幕。用 `python3 scripts/speech_review.py checked.srt --verified-srt --out WORK/checked` 导入到新目录，跳过 ASR。弹幕不能充当字幕。否则用 transcribe.py，分段交叉核对数字、否定词、菜单和术语。仅在发现冲突或漏识别时用 `python3 scripts/speech_review.py INPUT.m4a --out WORK --retry 1805 1812 --reason "金额冲突"`。参数为原片秒数，按实际争议替换。每个区间只试一次。读取 retry-*.review.json 候选，禁止直接拼回原稿。没有画面或可靠语音支持时在笔记列出时间和存疑原因。
 
-### 分层阅读实验
-写作前标出章节、必要画面、核查问题。教程按概览、知识地图、核心步骤、时间轴和追问组织。优先核对影响结果的设置、冲突处和最终状态。低密度片段在时间轴保留位置。标清来源、AI 补充、推论和存疑，放大图片仍标源画质。总读图上限 9 次。仅在用户要求保留时用 evidence.py 将转写存到成品之外；按区间检索，不把全文带入笔记。对照时用 reading_trial.py 记录实测和未知项。
+### 证据留存
+仅在用户要求保留时用 evidence.py 将转写存到成品之外，按区间检索。对照时用 reading_trial.py 记录实测和未知项。

@@ -70,6 +70,49 @@ class Publication(unittest.TestCase):
         self.cmd('queue.py','add','test')
         self.cmd('queue.py','done','1','--out','out',code=1)
 
+    def test_zero_interview_retry(self):
+        note = self.prepare('index.md')
+        body = """# 如何安排复习
+## 概览
+嘉宾用错题决定下次复习内容（讲述 00:12）。
+## 知识地图
+回忆解法 → 标出卡点 → 复习对应章节。
+## 核心内容
+主持人问是否重读全书（讲述 00:05）。嘉宾说自己先合上书重做，
+只重读卡住的章节（讲述 00:12）。片中没有比较两种方法的效果。
+## 时间轴
+00:05 提问，00:12 个人做法。
+## 追问
+如何判断卡点来自概念还是计算？
+"""
+        args = ['assemble-notes.sh', 'work', note.parent]
+        note.write_text(body + '![](images/缺图.jpg)')
+        self.cmd(*args, code=1)
+        self.assertFalse((self.root/'out').exists())
+        note.write_text(body)
+        report = json.loads(self.cmd('check-notes.py', note, '--work', 'work', '--json'))
+        self.assertEqual(report['numbers']['读图总数'], 0)
+        self.assertEqual(report['quality']['images'], [])
+        self.assertTrue(report['quality']['original_complete'])
+        self.assertFalse(report['quality']['verified'])
+        self.cmd(*args)
+        self.assertEqual((self.root/'out/index.md').read_text(), body)
+        self.assertIn('REUSED', self.cmd(*args))
+
+    def test_ordinary_total_read_limit(self):
+        note, records = self.prepare_images()
+        (note.parent/"images.json").write_text(json.dumps(records))
+        log = self.root/'work/readlog.txt'
+        log.write_text('sheet 1\n'*3 + 'frame 2\n'*6)
+        args = ['check-notes.py', note, '--work', 'work', '--json']
+        self.assertTrue(json.loads(self.cmd(*args))['ok'])
+        with log.open('a') as stream:
+            stream.write('crop 2\n')
+        result = json.loads(self.cmd(*args, code=1))
+        self.assertEqual(result['numbers']['超额次数']['total'], 1)
+        self.cmd('assemble-notes.sh', 'work', note.parent, code=1)
+        self.assertFalse((self.root/'out').exists())
+
     def test_named_note(self):
         note = self.prepare('标题-视频总结.md')
         note.write_text(note.read_text()+'![](images/missing.jpg)')
