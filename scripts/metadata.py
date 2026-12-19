@@ -170,12 +170,31 @@ def record(path):
     return data
 
 
-def inspect(note, library=None, confirm=None):
+def prior_mappings(library):
+    """Only consider missing originals. Never assign by title or digest alone."""
+    folder = task.safe(library/'.video-notes'/'mappings')
+    candidates = {}
+    if folder.exists():
+        for path in folder.glob('*.json'):
+            data = record(path)
+            relative = data['path']
+            if (not isinstance(relative,str) or Path(relative).anchor or '..' in Path(relative).parts
+                    or hashlib.sha256(relative.encode()).hexdigest() != path.stem):
+                raise ValueError('旧稿映射路径无效')
+            if not task.safe(library/relative).exists():
+                candidates.setdefault((data['sha256'],data['source_id']),set()).add(data['note_id'])
+    return candidates
+
+
+def inspect(note, library=None, confirm=None, *, prior=None, content=None):
     note = task.safe(note)
     if note.name != 'index.md' and not note.name.endswith('-视频总结.md'):
         raise ValueError('只支持 index.md 或 *-视频总结.md')
-    raw = note.read_bytes()
-    fields, _ = split(raw.decode('utf8'))
+    if content is None:
+        raw = note.read_bytes()
+        fields, _ = split(raw.decode('utf8'))
+    else:
+        raw, fields = content
     if not supported(fields):
         return dict(status='unsupported')
     digest = hashlib.sha256(raw).hexdigest()
@@ -201,6 +220,11 @@ def inspect(note, library=None, confirm=None):
                 raise ValueError('映射已过期，请复核原稿')
             sources.add(saved['source_id'])
             ids.add(saved['note_id'])
+        elif ids == {None} and len(sources - {None}) == 1:
+            known = next(iter(sources - {None}))
+            if prior is None:
+                prior = prior_mappings(library)
+            ids.update(prior.get((digest,known),()))
     sources.discard(None)
     ids.discard(None)
     if len(sources) > 1 or len(ids) > 1:

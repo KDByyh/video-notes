@@ -248,8 +248,19 @@ python3 scripts/metadata.py "库/课程/index.md" --library "库" --confirm-sour
 
 不加确认参数只读。可省略 --library 单独检查 index.md 或 *-视频总结.md。JSON 中 ok 表示两个标识齐全，pending 表示待确认，unsupported 表示未知版本。记录冲突退出 1。确认仅新增库内 .video-notes/mappings/ 文件，保留原稿。支持 bilibili:BV号:p分集、youtube:视频ID、local:完整SHA256。相同标题不会自动合并。不要用私人路径代替本地摘要。
 
-用 [补图与修订流程](references/quality.md#图片路径与补图) 另建版本，纯文字同样支持。已有映射时给 refetch.sh 加 --library "库"。修订仍需原来源记录。此阶段只检查指定单篇，尚无全库索引或搜索。
+用 [补图与修订流程](references/quality.md#图片路径与补图) 另建版本，纯文字同样支持。已有映射时给 refetch.sh 加 --library "库"。修订仍需原来源记录。
 
+#### 可选本地知识库
+
+```bash
+python3 scripts/library.py --library "知识库" init
+# 将选定的单篇目录副本放到 知识库/Videos/ 下
+python3 scripts/library.py --library "知识库" --json scan --dry-run
+python3 scripts/library.py --library "知识库" index
+python3 scripts/library.py --library "知识库" search "合并数据"
+```
+
+使用 Python 标准库 SQLite。按[知识库指南](references/library.md)映射现有目录、查重、查看章节和重建。给组装脚本显式传 --library 才在发布后更新索引。学习记录将在后续工作包实现。
 
 成品用自检器判定是否合格，不再靠人眼勾选：
 

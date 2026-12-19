@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-19 · V4.2 / 2b 本地索引与发布联调
+
+- 新增 [库命令](scripts/library.py)、[SQLite 索引](scripts/library_index.py)及[操作指南](references/library.md)。支持 init、scan --dry-run、index、rebuild、find-source、search、show、related。显式选择库和笔记子目录。按指纹更新变更项，临时副本校验后原子替换。中文三字片段探测与规范化子串回退均有覆盖。
+- 旧稿仅有来源时使用临时标识，保留明确确认的独立映射。原路径消失且来源、摘要唯一匹配时可在改名后恢复标识。队列 claim --library 查同源，另建修订需指定前版。组装传 --library 时复验后入库。模拟损坏验证成品保留、待重建标记、独立重建及队列核验。原有单篇路径继续可用。
+- 首次 test_roundtrip 因 library.py 缺失失败，test_publish_and_queue 首次因 claim 不识别 --library 失败。实现后按 `python3 -m unittest discover -s tests -p 'test_模块名.py' -v` 复验 library、metadata、publish、queue，各通过 11、8、9、6 项。按 AGENTS 执行语法检查、84 项全量回归（含 90 秒合成片）、SELFTEST 5/5，无跳过。
+- 本地 `../视频总结/V4.2-验收/2b-gXwg0xMA/` 含 regression.log、样本、移动后库和各命令 JSON。按指南建库并放入两份合成旧稿，中文检索“合并数据”命中两节，p2 链接仅命中第二篇。删除临时索引、移动库、重建后结果一致，四个文件摘要不变。未测真实旧库、大规模性能、实际无 FTS5 的系统、在线下载、ASR、跨平台及真人试读。下一项 2c 独立学习记录。远端 main 未获授权，待推范围用 `git log --oneline @{u}..HEAD` 核对。
+
 ## 2026-12-19 · V4.2 / 2a 单篇元数据与旧稿兼容
 
 - 新增 [metadata.py](scripts/metadata.py) 和 PyYAML>=6。按 BV 分集、YouTube ID 或本地内容 SHA-256 标识来源，清除链接跟踪参数。未知来源待确认。暂存时分配 note_id，先写文件头再生成发布清单。正文检查、代码检查与补图跳过文件头，阅读时长默认未知。零图及有图修订保留前版和独立 ID。无标识的单篇旧稿用旧文件摘要定位前版。

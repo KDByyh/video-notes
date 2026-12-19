@@ -1,4 +1,5 @@
 """Validate the actual staged article and atomically install it once."""
+import argparse
 import ctypes
 import hashlib
 import json
@@ -77,17 +78,19 @@ def verify(root, url, task_id=None, require_complete=False):
     return data
 
 
-def publish(w, s):
+def publish(w, s, library=None):
     task_id = task.read(w)['id']
     entry = task.read(w, f'.stage-{task_id}.json')
     dest = task.safe(entry['dest'])
+    if library and not library.accepts(dest):
+        raise ValueError('目标不在知识库公开笔记目录')
     url = metadata.locator(source(w))
     if entry['stage'] != str(s):
         raise ValueError('STAGE 不匹配')
     if dest.exists():
         verify(dest, url, task_id)
         print('REUSED', dest)
-        return
+        return dest
     note, dest = task.prepare(w,s)
     note_id = entry.get('note_id', task_id)
     info = metadata.record(s/'source.json')
@@ -114,14 +117,31 @@ def publish(w, s):
     verify(s, url, task_id)
     install(s,dest)
     print('PUBLISHED', dest)
+    return dest
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('work')
+    parser.add_argument('stage')
+    parser.add_argument('--library')
+    args = parser.parse_args()
     try:
-        work, stage = map(task.cli_path, sys.argv[1:])
-        publish(work, stage)
+        work, stage = map(task.cli_path, (args.work, args.stage))
+        library = None
+        if args.library:
+            from library_index import Library
+            library = Library(task.cli_path(args.library))
+        dest = publish(work, stage, library)
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as err:
         sys.exit(f'[FAIL] {err}')
+    if library:
+        try:
+            receipt = verify(dest, metadata.locator(source(work)), task.read(work)['id'])
+            library.update(published=dest/receipt['note'])
+            print('INDEXED', receipt['note'])
+        except Exception as err:
+            print('[WARN] 已发布，索引待重建，请单独运行 rebuild', err, file=sys.stderr)
     try:
         task.cleanup(work)
     except Exception as err:

@@ -133,6 +133,32 @@ def cmd_claim(args):
     rec = resolve(rows,args.key)
     if rec['status'] != 'pending':
         sys.exit('已被认领或已处理')
+    if args.library:
+        import sqlite3
+        import task
+        from library_index import Library, resolve as source_key
+        try:
+            library = Library(task.cli_path(args.library))
+            sid = source_key(rec['url'])
+            for other in rows:
+                if other.get('status') == 'processing' and other.get('library_source_id') == sid:
+                    sys.exit('同来源已有处理中任务，请先核对')
+            docs, report = library.scan()
+            if report['conflicts'] or report['pending']:
+                sys.exit('索引有冲突或待重建，请先核对知识库')
+            rec['library_source_id'] = sid
+            existing = [d for d in docs.values() if d['source_id']==sid]
+            if args.revision_of:
+                if not any(d['note_id']==args.revision_of and not d['provisional'] for d in existing):
+                    sys.exit('请指定同来源且已确认标识的前版')
+                rec['revision_of'] = args.revision_of
+            elif existing:
+                paths = ', '.join(d['path'] for d in existing[:5])
+                sys.exit(f'已有笔记 {paths}，可查看、继续追问或指定 --revision-of 另建修订')
+        except sqlite3.Error as exc:
+            sys.exit(f'索引异常，请重建 {exc}')
+    elif args.revision_of:
+        sys.exit('指定前版需要 --library')
     if not rec.get('id') or rec['id'].isdigit():
         rec['id'] = store.new_id()
     rec.update(status='processing', task_id=rec['id'])
@@ -152,7 +178,19 @@ def cmd_done(args: argparse.Namespace) -> None:
     rec = update_target(rows, args.key)
     from publish import verify
     try:
-        verify(args.out, rec["url"], rec.get("task_id"), require_complete=True)
+        url = rec['url']
+        if rec.get('revision_of'):
+            import metadata
+            from publish import source
+            from library_index import resolve as source_key
+            url = source(Path(args.out))
+            if source_key(url) != source_key(rec['url']):
+                raise ValueError('修订来源不符')
+        receipt = verify(args.out, url, rec.get("task_id"), require_complete=True)
+        if rec.get('revision_of'):
+            fields, _ = metadata.split((Path(args.out)/receipt['note']).read_text(encoding='utf8'))
+            if fields.get('revision_of') != rec['revision_of']:
+                raise ValueError('修订前版不符')
     except (ValueError, KeyError, OSError, TypeError) as err:
         sys.exit(f"拒绝完成 {err}")
     rec["status"] = "done"
@@ -234,6 +272,8 @@ def main() -> None:
 
     claim = sub.add_parser("claim", help="认领 pending 并打印稳定 ID")
     claim.add_argument("key")
+    claim.add_argument('--library')
+    claim.add_argument('--revision-of')
     claim.set_defaults(func=cmd_claim)
 
     p_done = sub.add_parser("done", help="标记完成并记录产物目录")
