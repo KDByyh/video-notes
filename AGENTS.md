@@ -1,14 +1,19 @@
 # AGENTS.md — 给未来的自己（和别的 agent）
 
+## 接手开发任务
+
+先读 [当前进度](PROJECT-STATUS.md) 与 [长期决策](DECISIONS.md)，按进度页指定的实施计划继续。每次交接更新首个未完成项、实测结果和证据位置。用户最新安排优先。独立盲测制作只读取分配给该组的输入，不阅读含参照答案的状态页、实验计划、评测报告或其他组稿件。
+
 ## 硬规则
 
 1. **每次改动都提交并推送。** 改完 `SKILL.md`、脚本、术语表或文档，立刻：
    ```bash
-   git add -A
+   git add -- PROJECT-STATUS.md CHANGELOG.md  # 示例，按本批实际修改列出文件
+   git diff --cached --check
    git commit -m "<type>: <一句话>"
-   git push
+   git push  # 在获得推送授权且环境允许时执行
    ```
-   不要把改动攒在本地。远端是 `https://github.com/KDByyh/video-notes.git`。
+   先检查暂存差异。若推送被拒，保留本地提交并记录原因与待推范围。远端是 `https://github.com/KDByyh/video-notes.git`。
 
 2. **不要提交任何音视频、模型或运行产物。** `.gitignore` 已覆盖 `frames/`、`sheets/`、`*.mp4`、`*.m4a`、`transcript*.txt/md/srt`。产物只留在工作区的 `视频总结/` 里。
    **队列数据也不进仓**：`queue.jsonl` / `hook.log` / `token.txt` 只放全局目录 `%USERPROFILE%\.dsh\video-notes-hook\`，仓里只留 `webhook/` 的代码。
@@ -17,28 +22,19 @@
 
 ## 本地回归测试
 
+从仓库根目录执行。以下 Bash 命令使用可用的 Python 3，队列测试使用临时目录，避免访问真实队列。完整回归包含 [90 秒合成片与源时间核对](tests/test_timing.py)。
+
 ```bash
-# 1) 语法
-bash -n scripts/*.sh && python -m py_compile scripts/*.py
-
-# 2) 校验器自证（5 条断言，30 秒；第 5 条验队列跨工作区）
-bash scripts/selftest.sh              # 期望 SELFTEST PASS
-
-# 2b) 队列在任何目录都指向同一份
-cd /tmp && python <skill>/scripts/queue.py path   # 必须打印 ~/.dsh/video-notes-hook/queue.jsonl
-
-# 3) 90 秒样本，验证 GPU/CPU 两条路径都能出稿
-ffmpeg -hide_banner -loglevel error -y -i sample.m4a -t 90 t90.m4a
-python scripts/transcribe.py t90.m4a --out t90 --lang zh
-head -3 t90/transcript_col.md
-
-# 4) 抽帧 + 真实时间戳
-MAXF=20 bash scripts/fetch-hd.sh "https://www.bilibili.com/video/BV1z7YJ6MERc/" ./t15 auto 1920 interval
-wc -l < t15/frame_times.txt          # 必须等于帧数，不能是 0
-test -f t15/source.json && echo "source.json OK"
+(
+  set -eu
+  for file in scripts/*.sh; do bash -n "$file"; done
+  python3 -m py_compile scripts/*.py webhook/*.py tests/*.py
+  python3 -m unittest discover -s tests
+  PYTHON="$(command -v python3)" bash scripts/selftest.sh
+)
 ```
 
-判据：日志出现 `[asr] 完成 N 句 … (X× 实时)  model=… dev=…`；`transcript_col.md` 行数远小于 `transcript.txt`；帧宽 1920；`frame_times.txt` 行数 = 帧数；`source.json` 里的 title 不是乱码。
+期望所有测试通过且输出 `SELFTEST PASS`。有跳过项应列明原因。若涉及 ASR 或远程下载，再按 [README](README.md) 在仓库外用获准的 90 秒语音与目标片源分项验证 CPU、CUDA、真实标题和源尺寸。先用 `python3 scripts/downloader.py` 验证实际下载器。缺设备、素材或依赖时记未测，合成片不代替在线与转写验证。
 
 ## 提交信息风格
 
