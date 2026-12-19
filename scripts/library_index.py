@@ -12,6 +12,7 @@ import unicodedata
 import image_paths
 import metadata
 import queue_store
+import relations
 import task
 
 
@@ -79,7 +80,7 @@ def fingerprint(digest, sid, nid):
     return hashlib.sha256(json.dumps([digest, sid, nid]).encode()).hexdigest()
 
 
-def document(note, root, prior, old):
+def document(note, root, prior, old, rules):
     raw = note.read_bytes()
     fields, body = metadata.split(raw.decode('utf8'))
     identity = metadata.inspect(note, root, prior=prior, content=(raw,fields))
@@ -94,21 +95,24 @@ def document(note, root, prior, old):
     path = note.relative_to(root).as_posix()
     doc = dict(note_id=nid, source_id=sid, path=path, fingerprint=signature,
                provisional=not identity['note_id'])
-    if old.get(path) != signature:
+    concepts = strings(fields,'concepts')
+    taxonomy = rules.classify(doc, fields.get('domain'), strings(fields,'topics'), concepts)
+    doc['taxonomy'] = json.dumps(taxonomy, ensure_ascii=False, sort_keys=True)
+    if old.get(path) != (signature, doc['taxonomy']):
         sections = list(chapters(body))
         title = fields.get('title') or sections[0][0]
         if not isinstance(title,str):
             raise Conflict('标题应为文本')
-        doc.update(title=title, sections=sections, concepts=strings(fields,'concepts'),
+        doc.update(title=title, sections=sections, concepts=concepts,
                    aliases=strings(fields,'aliases'), tags=strings(fields,'tags'))
     return doc
 
 
 SCHEMA = """
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE sources(source_id TEXT PRIMARY KEY);
 CREATE TABLE notes(note_id TEXT PRIMARY KEY,source_id TEXT REFERENCES sources,
-                   path TEXT UNIQUE,title TEXT,fingerprint TEXT,provisional INTEGER,labels TEXT);
+                   path TEXT UNIQUE,title TEXT,fingerprint TEXT,provisional INTEGER,labels TEXT,taxonomy TEXT);
 CREATE INDEX by_source ON notes(source_id);
 CREATE TABLE chapters(id INTEGER PRIMARY KEY,note_id TEXT REFERENCES notes ON DELETE CASCADE,
                       ordinal INTEGER,chapter TEXT,body TEXT,searchable TEXT);
@@ -141,11 +145,19 @@ def has_fts(db):
 def insert(db, doc, fts):
     if doc['source_id']:
         db.execute('INSERT OR IGNORE INTO sources VALUES (?)', (doc['source_id'],))
-    labels = [doc['title'], *doc['tags'], *doc['concepts'], *doc['aliases']]
-    db.execute('INSERT INTO notes VALUES (:note_id,:source_id,:path,:title,:fingerprint,:provisional,:labels)',
-               dict(doc, labels='\n'.join(labels)))
+    info = json.loads(doc['taxonomy'])
+    domain = info['domain']
+    labels = [doc['title'], *doc['tags'], *doc['concepts'], *doc['aliases'],
+              domain, *info['topics'], *info['unconfirmed']]
+    for canonical, match in info['matches'].items():
+        labels.extend([canonical, *match['aliases']])
+    db.execute('''INSERT INTO notes VALUES (:note_id,:source_id,:path,:title,:fingerprint,
+                  :provisional,:labels,:taxonomy)''',
+               dict(doc, labels='\n'.join(dict.fromkeys(labels))))
     nid = doc['note_id']
-    db.executemany('INSERT INTO concepts VALUES (?,?)', [(nid,c) for c in doc['concepts']])
+    keys = info['matches'] if info['catalog'] else info['unconfirmed']
+    db.executemany('INSERT INTO concepts VALUES (?,?)',
+                   [(nid,json.dumps([domain,c],ensure_ascii=False)) for c in keys])
     db.executemany('INSERT INTO aliases VALUES (?,?)', [(nid,a) for a in doc['aliases']])
     for i,(chapter,body) in enumerate(doc['sections']):
         searchable = norm('\n'.join([*labels, body]) if i == 0 else body)
@@ -155,8 +167,8 @@ def insert(db, doc, fts):
             db.execute('INSERT INTO terms(rowid,v) VALUES (?,?)',(row.lastrowid,searchable))
 
 
-def validate(db):
-    if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+def validate(db, versions=(2,)):
+    if db.execute('PRAGMA user_version').fetchone()[0] not in versions:
         raise sqlite3.DatabaseError('索引版本不符，请重建')
     if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok' or db.execute('PRAGMA foreign_key_check').fetchone():
         raise sqlite3.DatabaseError('索引校验失败，请重建')
@@ -193,6 +205,7 @@ class Library:
 
     def collect(self, old):
         prior = metadata.prior_mappings(self.root)
+        rules = relations.Rules(self.state)
         docs, unsupported, errors = {}, [], []
         def fail(exc):
             raise exc
@@ -208,7 +221,7 @@ class Library:
                 try:
                     if not note.is_file():
                         raise Conflict('正文必须是普通文件')
-                    doc = document(note, self.root, prior, old)
+                    doc = document(note, self.root, prior, old, rules)
                     if not doc:
                         unsupported.append(path)
                     elif doc['note_id'] in docs:
@@ -221,15 +234,20 @@ class Library:
 
     def scan(self, rebuild=False):
         old = {}
-        fts = False
+        fts = upgrade = False
         if self.path.exists() and not rebuild:
             with self.reader() as db:
-                validate(db)
+                validate(db, versions=(1,2))
                 fts = has_fts(db)
-                old = dict(db.execute('SELECT path,fingerprint FROM notes'))
+                upgrade = db.execute('PRAGMA user_version').fetchone()[0] == 1
+                if upgrade:
+                    old = {r['path']:None for r in db.execute('SELECT path FROM notes')}
+                else:
+                    old = {r['path']:(r['fingerprint'],r['taxonomy']) for r in
+                           db.execute('SELECT path,fingerprint,taxonomy FROM notes')}
         docs, unsupported, errors = self.collect(old)
-        new = {d['path']:d['fingerprint'] for d in docs.values()}
-        report = dict(fts=fts, count=len(docs), added=sorted(new.keys()-old.keys()),
+        new = {d['path']:(d['fingerprint'],d['taxonomy']) for d in docs.values()}
+        report = dict(fts=fts, upgrade=upgrade, count=len(docs), added=sorted(new.keys()-old.keys()),
                       removed=sorted(old.keys()-new.keys()),
                       changed=sorted(p for p in old.keys() & new.keys() if old[p]!=new[p]),
                       unknown=[d['path'] for d in docs.values() if not d['source_id']],
@@ -251,6 +269,9 @@ class Library:
                     task.write(self.pending, dict(rebuild=True))
             if not rebuild and self.path.exists():
                 with self.reader() as db:
+                    if db.execute('PRAGMA user_version').fetchone()[0] == 1:
+                        validate(db, versions=(1,))
+                        rebuild = True
                     if has_fts(db) and not supports_fts(db):
                         rebuild, no_fts = True, True
             docs, report = self.scan(rebuild)
@@ -303,7 +324,7 @@ class Library:
         params = []
         needle = ''
         with self.reader() as db:
-            if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+            if db.execute('PRAGMA user_version').fetchone()[0] != 2:
                 raise sqlite3.DatabaseError('索引版本不符，请重建')
             if op == 'search':
                 needle = norm(value)
@@ -329,6 +350,14 @@ class Library:
                 raise ValueError('未知查询')
             rows = db.execute(sql+' ORDER BY path,ordinal LIMIT ?', (*params,limit))
             results = [snippet(dict(row),needle,length) for row in rows]
+            if op == 'related' and results:
+                info = db.execute('SELECT taxonomy FROM notes WHERE note_id=?',(value,)).fetchone()
+                confirmed = json.loads(info[0])['catalog']
+                for item in results:
+                    shared = db.execute('SELECT concept FROM edges WHERE origin=? AND target=? ORDER BY concept',
+                                        (value,item['note_id']))
+                    item['shared'] = [dict(domain=d, name=c, confirmed=confirmed)
+                                      for d,c in (json.loads(r[0]) for r in shared)]
         out = dict(results=results, pending=self.pending.exists())
         if not results:
             out['suggestion'] = '核对来源或缩短关键词，确认已更新索引'

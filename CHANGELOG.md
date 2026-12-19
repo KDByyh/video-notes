@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-19 · V4.3 / 3a 通用关系与离线导航
+
+- 新增 [领域与别名规则](scripts/relations.py)和[独立 Markdown 导航](scripts/navigation.py)。以 .video-notes/relations.json 记录确认的规范名、别名和按稳定 ID 指定的分类。保留原稿及原称，笔记别名和术语纠错表不用于概念合并。search、related、stats 使用索引中的分类。没有规则时 related 只列同领域同名候选。见[操作指南](references/library.md#通用-markdown-导航)。
+- navigate 默认只读预览，--apply 按路径和内容摘要仅更新受影响页面，移除未手改的失效生成页。发生覆盖冲突时预检中止。独立单篇导航连接原稿与概念，移开导航后发布复验仍通过。整批不保证原子性，中断后可重跑。
+- 首次 test_graph 因 navigate 未注册失败。首轮实现中集合与字典求并集失败，改用路径键集合。test_upgrade 复现旧索引预览被版本检查拒绝，改为兼容版本 1 只读预览和 index 临时库升级。用 `python3 -m unittest discover -s tests -p 'test_模块名.py' -v` 复验 navigation、library、learning、metadata、publish、queue，分别通过 14、11、12、8、9、6 项。AGENTS 语法检查、全量 110 项含 90 秒合成片及 SELFTEST 5/5 通过，无跳过。
+- 本地证据 `../视频总结/V4.3-验收/3a-Ac5Xjr1a/` 保存 regression.log、迁移后库和各命令 JSON。用两篇表格稿的“联接”“连接”确认“数据连接”，网络稿同名词单独保留。整库迁移及重建后重复应用无变化。markdown-it-py 3.0.0 仅用于验收，按 CommonMark 读取 10 页 55 个链接，解码后目标均存在且位于库内。三份原稿与学习记录哈希不变。未测真实用户库、大规模、跨平台、Obsidian GUI、在线下载、ASR 和真人学习效果。下一项 3b，远端 main 未获授权，待推范围见 `git log --oneline @{u}..HEAD`。
+
 ## 2026-12-19 · V4.2 / 2c 独立学习记录与统计
 
 - [learning.py](scripts/learning.py) 接入 [progress 与 stats](references/library.md#学习记录与统计)。按稳定 note_id 写 Learning 下的独立 Markdown，兼容旧 YAML。状态可回退，收藏、阅读时间、批注及问题均显式更新。默认查询不显示私人文本。按状态、领域、收藏数、待解决问题数和最近阅读汇总。原稿、发布摘要、任务队列与 SQLite 不写入学习数据。

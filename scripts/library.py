@@ -18,6 +18,9 @@ def run(a):
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
         return lib.update(a.op=='rebuild', getattr(a,'no_fts',False))
+    if a.op == 'navigate':
+        from navigation import navigate
+        return navigate(lib, a.apply)
     if a.op == 'progress':
         return learning.progress(lib, a)
     if a.op == 'stats':
@@ -52,6 +55,10 @@ def main():
     sub.add_parser('scan').add_argument('--dry-run',action='store_true',required=True)
     sub.add_parser('index')
     sub.add_parser('rebuild').add_argument('--no-fts',action='store_true')
+    nav = sub.add_parser('navigate',help='预览或生成通用 Markdown 导航')
+    mode = nav.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run',action='store_true',help='仅预览（默认）')
+    mode.add_argument('--apply',action='store_true',help='更新生成页，清理已失效且未手改的生成页')
     progress = sub.add_parser('progress',help='查看或显式更新学习记录')
     progress.add_argument('note_id')
     progress.add_argument('--status',choices=learning.STATES)
@@ -86,11 +93,18 @@ def main():
         result = dict(error=str(exc))
     if a.json:
         print(json.dumps(dict(result,ok=not code,code=code),ensure_ascii=False))
+    elif a.op == 'navigate' and not code:
+        print('已应用' if a.apply else '仅预览', 'Navigation/index.md')
+        for key, title in [('created','新增'), ('updated','更新'), ('removed','移除'), ('preserved','保留手改'), ('unconfirmed','待确认')]:
+            for value in result[key]:
+                print(title, value)
     elif not code and a.op in ('progress', 'stats'):
         print_learning(result)
     else:
         for row in result.pop('results',[]):
             print(row['title'],row['path'],row['note_id'],row['chapter'],row['time'] or '')
+            for concept in row.get('shared',[]):
+                print('共享概念' if concept['confirmed'] else '同名候选', concept['domain'], concept['name'])
             print(row['snippet'])
         for name,value in result.items():
             if value or name=='count':

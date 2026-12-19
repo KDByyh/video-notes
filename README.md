@@ -262,6 +262,8 @@ python3 scripts/library.py --library "知识库" search "合并数据"
 
 使用 Python 标准库 SQLite。按[知识库指南](references/library.md)映射现有目录、查重、查看章节和重建。给组装脚本显式传 --library 才在发布后更新索引。
 
+按照[通用 Markdown 导航](references/library.md#通用-markdown-导航)确认领域、专题及概念别名。更新索引后，运行 `python3 scripts/library.py --library "知识库" navigate --dry-run` 预览，确认后改用 `--apply`。打开 `知识库/Navigation/index.md` 即可离线浏览。旧版索引首次运行 index 时自动重建。
+
 用 `python3 scripts/library.py --library "知识库" progress NOTE_ID` 查看单篇阅读状态，加 `--status reading --favorite` 标为在读并收藏。用 `python3 scripts/library.py --library "知识库" stats` 查看各状态、领域和最近阅读。详见[学习记录与统计](references/library.md#学习记录与统计)。私人记录保存在 Learning，迁移时请一并备份。
 
 成品用自检器判定是否合格，不再靠人眼勾选：

@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -182,7 +183,8 @@ def stats(lib, limit):
         for row in db.execute('SELECT * FROM notes ORDER BY note_id'):
             nid = row['note_id']
             legacy = article(lib, row, prior)
-            domain = legacy.get('domain') or '未分类'
+            domain = (json.loads(row['taxonomy'])['domain'] if 'taxonomy' in row.keys()
+                      else legacy.get('domain')) or '未分类'
             if not isinstance(domain, str):
                 raise Conflict(f'{nid} 领域应为文本')
             raw = None if row['provisional'] else read_bytes(lib.root/'Learning'/f'{nid}.md')
