@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,9 +10,7 @@ import unittest
 from urllib.parse import unquote
 
 import yaml
-
-
-ROOT = Path(__file__).resolve().parents[1]
+from test_package import install
 
 
 class Entry(unittest.TestCase):
@@ -24,10 +21,8 @@ class Entry(unittest.TestCase):
         self.skill = self.base/'独立 技能/video-notes'
         self.cwd = self.base/'工作 区'
         self.cwd.mkdir()
-        for name in ('scripts','references','examples'):
-            shutil.copytree(ROOT/name,self.skill/name,ignore=shutil.ignore_patterns('__pycache__','b*-reading-trial.md'))
-        for src in [ROOT/'SKILL.md',*ROOT.glob('requirements*.txt')]:
-            shutil.copy(src,self.skill)
+        self.skill.parent.mkdir()
+        install(self.base, self.skill)
         self.queue = self.base/'临时 队列'
         self.env = dict(os.environ,SKILL=str(self.skill),PYTHON=sys.executable,
                         VIDEO_NOTES_QUEUE_DIR=str(self.queue),PYTHONDONTWRITEBYTECODE='1',

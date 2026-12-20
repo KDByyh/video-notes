@@ -94,13 +94,18 @@ math-code 计划强制使用 stable。定格候选仍须核对版面是否写完
 
 ## 安装
 
-```bash
-# 放到用户级 skill 目录（无需重启 DSH，watcher 会自动发现新 skill）
-git clone https://github.com/KDByyh/video-notes.git \
-  ~/.dsh/skills/video-notes        # Windows: %USERPROFILE%\.dsh\skills\video-notes
-```
+使用 4.0.0.dev5 时按[独立安装与迁移](INSTALL.md)试装。当前范围见[5b 验收报告](V4.5-ACCEPTANCE.md)。不要直接覆盖已安装的技能。
 
-> 仓库默认私有，clone/push 需要 GitHub 账号登录（或 `gh auth login`）。
+开发者从仓库根目录生成独立交付文件，输出目录应位于仓库外。将下列三个文件一起交付，另附 INSTALL.md。
+
+```bash
+set -eu
+OUT=$(mktemp -d)
+python3 package.py build "$OUT/video-notes.zip"
+cp package.py INSTALL.md "$OUT/"
+(cd "$OUT" && sha256sum package.py video-notes.zip > SHA256SUMS)
+echo "$OUT"
+```
 
 以下仓库命令从项目根目录运行，使用 Python 3.10+。从其他工作区操作请按[环境初始化](SKILL.md#从当前工作区执行)使用技能绝对路径。
 
