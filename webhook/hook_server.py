@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sys
@@ -39,12 +40,16 @@ def ensure_data_dir() -> None:
 
 
 def token() -> str:
-    if os.path.exists(TOKEN_FILE):
-        return open(TOKEN_FILE, encoding="utf-8").read().strip()
-    value = os.urandom(16).hex()
-    with open(TOKEN_FILE, "w", encoding="utf-8") as f:
-        f.write(value + "\n")
-    return value
+    with store.locked(QUEUE):
+        try:
+            with open(TOKEN_FILE, encoding="utf-8") as f:
+                return f.read().strip()
+        except FileNotFoundError:
+            value = os.urandom(16).hex()
+            fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(value + "\n")
+            return value
 
 
 def log(msg: str) -> None:
@@ -62,75 +67,79 @@ def log(msg: str) -> None:
         pass
 
 
-def counts() -> dict:
-    pending = done = 0
-    if os.path.exists(QUEUE):
-        with open(QUEUE, encoding="utf-8") as f:
-            for line in f:
-                if not line.strip():
-                    continue
-                try:
-                    status = json.loads(line).get("status")
-                except Exception:  # noqa: BLE001
-                    continue
-                if status == "pending":
-                    pending += 1
-                elif status == "done":
-                    done += 1
-    return {"pending": pending, "done": done}
-
-
 class Handler(BaseHTTPRequestHandler):
-    server_version = "dsh-bili-hook/1.1"
+    server_version = "video-notes-hook"
 
-    def _cors(self) -> None:
-        origin = self.headers.get("Origin", "")
-        if origin in ALLOW_ORIGINS or origin.startswith("https://www.bilibili.com"):
-            self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Token")
+    def _allowed(self, path: str) -> bool:
+        self._cors_origin = None
+        if self.path.partition("?")[0] != path:
+            self._json(404, {"ok": False, "error": "not found"})
+            return False
+        # Missing Origin is normal for local clients. Never grant CORS to them.
+        origins = self.headers.get_all("Origin", [])
+        if origins and (len(origins) != 1 or origins[0] not in ALLOW_ORIGINS):
+            self._json(403, {"ok": False, "error": "origin denied"})
+            return False
+        if origins and path == "/hook":
+            self._cors_origin = origins[0]
+        return True
+
+    def _finish_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Vary", "Origin")
+        if self._cors_origin:
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin)
+            if self.command == "OPTIONS":
+                self.send_header("Access-Control-Allow-Methods", "POST")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Token")
+        self.end_headers()
 
     def _json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self._cors()
-        self.end_headers()
+        self._finish_headers()
         self.wfile.write(body)
 
     def do_OPTIONS(self) -> None:  # noqa: N802
-        self.send_response(204)
-        self._cors()
-        self.end_headers()
+        if self._allowed("/hook"):
+            self.send_response(204)
+            self._finish_headers()
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path.split("?")[0] != "/health":
-            self.send_response(404)
-            self.end_headers()
-            return
-        self._json(200, {"ok": True, "queue": QUEUE, "data_dir": DATA, **counts()})
+        if self._allowed("/health"):
+            self._json(200, {"ok": True})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path.split("?")[0] != "/hook":
-            self.send_response(404)
-            self.end_headers()
+        if not self._allowed("/hook"):
             return
-        if self.headers.get("X-Token", "") != token():
-            self.send_response(403)
-            self.end_headers()
-            self.wfile.write(b'{"ok":false,"error":"bad token"}')
+        keys = self.headers.get_all("X-Token", [])
+        try:
+            expected = token()
+        except (OSError, UnicodeError):
+            self._json(503, {"ok": False, "error": "token unavailable"})
+            return
+        if not expected or len(keys) != 1 or not hmac.compare_digest(keys[0].encode(), expected.encode()):
+            self._json(403, {"ok": False, "error": "bad token"})
             return
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length) or b"{}"
+            sizes = self.headers.get_all("Content-Length", [])
+            if len(sizes) != 1 or "Transfer-Encoding" in self.headers:
+                raise ValueError("expected a fixed length")
+            length = int(sizes[0])
+            if not 0 < length <= 65536:
+                raise ValueError("invalid size")
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("incomplete request")
             try:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:      # 某些终端发 GBK，别让服务直接 500
                 text = raw.decode("gbk", "replace")
             payload = json.loads(text or "{}")
-        except Exception as exc:  # noqa: BLE001
-            self._json(400, {"ok": False, "error": str(exc)})
+        except (ValueError, OSError, RecursionError):
+            self._json(400, {"ok": False, "error": "invalid request"})
             return
 
         try:
@@ -150,11 +159,10 @@ class Handler(BaseHTTPRequestHandler):
             "title": title,
             "status": "pending",
         }
-        ensure_data_dir()
         try:
             store.enqueue(QUEUE, record)
-        except (OSError, ValueError) as err:
-            self._json(500, {"ok": False, "error": str(err)})
+        except (OSError, ValueError):
+            self._json(500, {"ok": False, "error": "queue unavailable"})
             return
         log(f"queued {record['id']}")
         self._json(200, {"ok": True, "queued": record})
@@ -177,11 +185,14 @@ def main() -> None:
     except OSError as exc:
         log(f"端口 {port} 绑定失败（可能已有一个实例在跑）：{exc}")
         sys.exit(1)
-    log(f"hook server on http://127.0.0.1:{port}  queue={QUEUE}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        log("stopped")
+    with server:
+        if not token():
+            sys.exit("本地令牌为空，服务未启动")
+        log(f"hook server on http://127.0.0.1:{server.server_port}")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            log("stopped")
 
 
 if __name__ == "__main__":

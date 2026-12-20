@@ -19,9 +19,9 @@ class Release(unittest.TestCase):
         release.build(other)
         self.assertEqual(other.read_bytes(), self.path.read_bytes())
         report = release.audit(other)
-        self.assertEqual(report['version'], '4.0.0rc2')
+        self.assertEqual(report['version'], '4.0.0rc3')
         self.assertEqual(report['files'], 69)
-        self.assertEqual(report['payload'], '83447ba21e2f43e2402bff35363b24d1ed819d08fec388aa2ef5c6118fef2fd8')
+        self.assertEqual(report['payload'], 'fb72c62de2d94669dddac99d53c499ebcbb9101438c888745b5c324c287d0996')
         with self.assertRaises(FileExistsError):
             release.build(other)
 

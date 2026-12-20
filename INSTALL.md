@@ -1,4 +1,4 @@
-# video-notes 4.0.0rc2 离线安装与迁移
+# video-notes 4.0.0rc3 离线安装与迁移
 
 当前为 Linux 本地发布候选，未正式发布。Linux、Bash 4.3+、Python 3.10+，抽帧和自检需要 ffmpeg、ffprobe。准备可信的同版 package.py、video-notes.zip 和 SHA256SUMS。核对来源后从交付目录执行。摘要用于发现损坏，不能证明发布者身份。安装目录和依赖环境、队列、库分开放置。
 
@@ -20,6 +20,17 @@ bash "$SKILL/scripts/selftest.sh"
 ## Linux 宿主发现
 
 在独立副本验证后再选择宿主。Codex 使用 CODEX_HOME 下的 skills/video-notes（默认 ~/.codex/skills/video-notes），DSH 使用 DSH_HOME 下的 skills/video-notes（默认 ~/.dsh/skills/video-notes）。确保 SKILL.md 就在该目录内。先移走旧版再切换，备份不要留在扫描目录内。重新打开会话查看技能列表，核对名称、描述与加载路径。已验证本机 Codex app-server 的技能列表和 DSH 文件系统注册表，未验证模型能否自动选中任意说法。
+
+## 可选浏览器投递（默认关闭）
+
+安装不会启动监听、注册计划任务或安装用户脚本。普通使用直接走命令行队列。升级前先停止旧服务。保留原队列、令牌和私人配置，不合并旧版脚本。若曾启用旧版浏览器脚本，停用旧副本后再选择是否启用新版。
+
+手工测试时先选独立队列目录，服务和命令行都指定同一 VIDEO_NOTES_QUEUE_DIR。仅在明确需要时用 Python 前台运行 webhook/hook_server.py，在同一窗口按 Ctrl+C 退出。Windows 启动器也改为前台运行，需本机可用的 Python 3.10+，尚未实机验收。
+
+- 只监听 127.0.0.1，默认端口 8765。GET /health 只返回 {"ok":true} 语义的存活状态，队列详情使用 scripts/queue.py list --json 查看。
+- 显式启动时生成或复用私有 token.txt。浏览器模板未配置时不创建按钮。只在私人副本填写本机生成的 32 位十六进制令牌，不提交或转发含令牌的副本。
+- /hook 投递要求唯一有效的 X-Token。带 Origin 时仅接受 https://www.bilibili.com 和 https://bilibili.com 的精确值。无 Origin 的本地请求同样需要令牌。请求体需固定长度，最大 64 KiB。拒绝的请求不入队。浏览器扩展若发送其他来源，将被拒绝，请改用命令行。
+- 实际浏览器扩展、Windows 与 macOS 尚未验证。只在已授权的本地环境处理获准的视频链接。
 
 ## 可选 GPU 转写
 

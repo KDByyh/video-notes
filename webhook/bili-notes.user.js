@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         B站视频 → DSH 笔记
 // @namespace    dsh.video-notes
-// @version      1.2
+// @version      1.3
 // @description  在 B 站视频页右下角加一个按钮，把当前链接投给本机 DSH 全局队列
 // @match        https://www.bilibili.com/video/*
 // @grant        GM_xmlhttpRequest
@@ -15,6 +15,8 @@
   'use strict';
   const ENDPOINT = 'http://127.0.0.1:8765/hook';
   const TOKEN = '__TOKEN__';
+
+  if (!/^[0-9a-f]{32}$/i.test(TOKEN)) return;
 
   const btn = document.createElement('button');
   btn.textContent = '📝 提取笔记';

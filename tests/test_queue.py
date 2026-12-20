@@ -82,12 +82,15 @@ class Queue(unittest.TestCase):
         from test_files import S
         subprocess.run([sys.executable,'-c',"""
 import io
+from email.message import Message
 import hook_server as h
 h.ensure_data_dir()
 req = object.__new__(h.Handler)
 req.path = '/hook'
 body = b'{"url":"https://example.org/video?p=3&key=PRIVATE"}'
-req.headers = {'X-Token':h.token(), 'Content-Length':str(len(body))}
+req.headers = Message()
+req.headers['X-Token'] = h.token()
+req.headers['Content-Length'] = str(len(body))
 req.rfile = io.BytesIO(body)
 results = []
 req._json = lambda code,data: results.append(code)

@@ -94,15 +94,15 @@ math-code 计划强制使用 stable。定格候选仍须核对版面是否写完
 
 ## 安装
 
-使用 4.0.0rc2 前请读[已知限制](RC2-LIMITS.md)和[审计报告](V4.5-CLOSE.md)，按[独立安装与迁移](INSTALL.md)试装。不要直接覆盖已安装的技能。
+使用 4.0.0rc3 前请读[已知限制](RC3-LIMITS.md)和[安全整改验收](V4.5-SECURITY.md)，按[独立安装与迁移](INSTALL.md)试装。不要直接覆盖已安装的技能。
 
-在可信仓库根目录生成五成员外包并核对。新构建使用固定 ZIP 元数据。原始 RC2 外包摘要见上方报告，校验原件时另传 --sha256。内层 ZIP 和各成员内容可逐字节比对。
+在可信仓库根目录生成五成员外包并核对。新构建使用固定 ZIP 元数据。RC3 外包摘要见上方报告，校验原件时另传 --sha256。内层 ZIP 和各成员内容可逐字节比对。
 
 ```bash
 set -eu
 OUT=$(mktemp -d)
-python3 release.py build "$OUT/video-notes-4.0.0rc2.zip"
-python3 release.py audit "$OUT/video-notes-4.0.0rc2.zip"
+python3 release.py build "$OUT/video-notes-4.0.0rc3.zip"
+python3 release.py audit "$OUT/video-notes-4.0.0rc3.zip"
 echo "$OUT"
 ```
 
@@ -232,13 +232,13 @@ python3 scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" 
 
 队列默认目录为用户主目录下的 `.dsh/video-notes-hook/`。数据目录可用环境变量 VIDEO_NOTES_QUEUE_DIR 覆盖。命令行用 `python3 scripts/queue.py list --json` 查看待办。指定 ID 处理、回写与中断恢复见[队列指南](references/queue.md)。
 
-RC2 默认不启用浏览器投递，建议保持关闭，详见[已知限制](RC2-LIMITS.md)。服务不会自动注册计划任务。已有测试环境如需手动验证，可在隔离目录运行以下命令。只在该前台窗口按 Ctrl+C 停止。
+RC3 默认关闭浏览器投递，安装不会启动服务，详见[已知限制](RC3-LIMITS.md)。服务不会自动注册计划任务。已有测试环境如需手动验证，可在隔离目录运行以下命令。只在该前台窗口按 Ctrl+C 停止。
 
 ```bash
 VIDEO_NOTES_QUEUE_DIR="$(mktemp -d)" python3 webhook/hook_server.py
 ```
 
-首次向 /hook 投递时生成本地 token.txt，未提供有效令牌的投递会被拒绝。保留仓库内 __TOKEN__ 占位符。浏览器配置只在私有副本上操作，不能提交真实令牌。健康响应含本地路径，不要公开。
+显式启动时生成或复用本地 token.txt。浏览器脚本保留 `__TOKEN__` 占位符时不创建按钮。私人配置和令牌不要提交。健康接口仅返回存活状态。来源、投递令牌及升级注意事项见[安装说明](INSTALL.md)。
 
 ---
 
@@ -267,7 +267,7 @@ VIDEO_NOTES_QUEUE_DIR="$(mktemp -d)" python3 webhook/hook_server.py
 | `scripts/queue.py` | 全局投递队列的读写（`path`/`list`/`add`/`done`/`fail`），换工作区照样能用 |
 | `webhook/hook_server.py` | 本机 `127.0.0.1:8765`，接浏览器按钮投递，写全局队列 |
 | `webhook/bili-notes.user.js` | 篡改猴脚本模板（`__TOKEN__` 换成数据目录里的 token） |
-| `webhook/start-hook.bat` | 旧 Windows 启动器，RC2 暂不推荐使用 |
+| `webhook/start-hook.bat` | Windows 前台启动器，Ctrl+C 停止，实机暂缓 |
 | `references/task-template.md` | 长视频派子代理用的任务卡（可选） |
 | `references/glossary.md` | ASR 系统性错词替换表，按「通用 / 数学建模 / Git / 视频」分节 |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
