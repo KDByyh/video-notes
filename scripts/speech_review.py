@@ -21,16 +21,22 @@ def seconds(s):
 
 def subtitles(path):
     rows = []
+    previous = -1
     for block in re.split(r'\n\s*\n',path.read_text(encoding='utf-8-sig').strip()):
         lines = block.splitlines()
         if lines and lines[0].isdigit():
             lines.pop(0)
-        if len(lines)<2 or not re.fullmatch(r'\d+:\d\d:\d\d[,.]\d{3} --> \d+:\d\d:\d\d[,.]\d{3}',lines[0]):
+        if not lines or not re.fullmatch(r'\d+:\d\d:\d\d[,.]\d{3} --> \d+:\d\d:\d\d[,.]\d{3}',lines[0]):
             raise ValueError('字幕格式错误，请核对 SRT')
         a,b = map(seconds,lines[0].split(' --> '))
-        if a>=b or (rows and a<rows[-1][0]):
+        if a>=b or a<previous:
             raise ValueError('字幕时间无效')
-        rows.append((a,b,' '.join(lines[1:])))
+        previous = a
+        text = ' '.join(lines[1:]).strip()
+        if text:
+            rows.append((a,b,text))
+    if not rows:
+        raise ValueError('字幕没有有效文字')
     return rows
 
 

@@ -161,15 +161,17 @@ def main() -> int:
     zero_images = config.get("images", {}).get("max") == 0 and not refs and not caps
     if idx.is_file():
         have = set()
+        frame_count = 0
         for l in idx.read_text(encoding="utf-8", errors="replace").splitlines():
             m = re.match(r"^f_\d+\.jpg\s+(\d{2}):(\d{2})", l.strip())
             if m:
+                frame_count += 1
                 have.add(int(m.group(1)) * 60 + int(m.group(2)))
         off = [f"{m.group(1)}:{m.group(2)}" for m in caps
                if int(m.group(1)) * 60 + int(m.group(2)) not in have]
         if off:
             warns.append(f"图注时间不在帧索引内 {len(off)} 处：{off[:5]}")
-        nums["索引帧数"] = len(have)
+        nums["索引帧数"] = frame_count
     elif not zero_images:
         warns.append("没找到 frames_index.txt，跳过时间轴一致性")
 

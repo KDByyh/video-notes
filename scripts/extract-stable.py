@@ -31,7 +31,7 @@ from pathlib import Path
 def scene_candidates(src: Path, threshold: float) -> list[float]:
     """跑一遍 scene 检测，返回版面变化的时刻（含 0）。"""
     p = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "info", "-i", str(src),
+        ["ffmpeg", "-hide_banner", "-loglevel", "info", "-i", str(src), "-map", "0:V:0",
          "-vf", f"setpts=PTS-STARTPTS,select='gt(scene,{threshold})',showinfo", "-vsync", "vfr",
          "-f", "null", "-"],
         capture_output=True, text=True)

@@ -13,7 +13,7 @@ import task
 
 def duration(src):
     data = json.loads(subprocess.check_output([
-        'ffprobe','-v','error','-select_streams','v:0','-show_entries',
+        'ffprobe','-v','error','-select_streams','V:0','-show_entries',
         'stream=duration,start_time:format=duration','-of','json',src],stderr=subprocess.DEVNULL))
     stream = data['streams'][0]
     if stream.get('duration'):
@@ -40,7 +40,7 @@ def times(lines):
 def video_clock(src, fingerprint):
     """Cache the stream origin and tick only while the source identity is unchanged."""
     data = json.loads(subprocess.check_output([
-        'ffprobe','-v','error','-select_streams','v:0','-show_entries',
+        'ffprobe','-v','error','-select_streams','V:0','-show_entries',
         'stream=start_pts,time_base','-of','json',src]))
     if not data.get('streams'):
         raise ValueError('缺少视频流')
@@ -70,7 +70,7 @@ def frame(src, seconds, dst, width=None, *, overwrite=False):
     if width:
         filters += f',scale={width}:-2'
     result = subprocess.run(['ffmpeg','-nostdin','-v','info','-y' if overwrite else '-n',
-                             '-copyts',*seek,'-i',src,'-map','0:v:0','-frames:v','1',
+                             '-copyts',*seek,'-i',src,'-map','0:V:0','-frames:v','1',
                              '-vf',filters,'-q:v','2','-update','1',dst],check=True,capture_output=True)
     pts = next(times(result.stderr.decode(errors='replace').splitlines()),None)
     if not dst.is_file() or pts is None:

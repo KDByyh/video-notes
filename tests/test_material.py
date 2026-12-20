@@ -79,4 +79,19 @@ class Material(unittest.TestCase):
         self.assertFalse((self.root/'text/frames').exists())
 
 
+
+    def test_audio_cover(self):
+        from PIL import Image
+        cover = self.root/'cover.jpg'
+        Image.new('RGB',(1200,1200)).save(cover)
+        for name, extra in [('plain', []), ('cover', ['-i', cover, '-c:v','copy',
+                                                       '-disposition:v','attached_pic'])]:
+            path = self.root/(name+'.mp3')
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=d=2',*extra,path],check=True)
+            data = json.loads(self.cmd('material.py',path))
+            self.assertEqual((data['kind'],data['levels']), ('audio',[]))
+            self.assertNotIn('height', data)
+            self.assertAlmostEqual(data['duration'],2,delta=.1)
+            self.cmd('fetch-hd.sh',path,name,code=3)
+
 del _Files

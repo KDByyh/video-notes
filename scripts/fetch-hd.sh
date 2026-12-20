@@ -56,12 +56,12 @@ if [ "$MODE" = "scene" ]; then
   # 纯 scene 检测对录屏太稀疏（静止画面无变化点，报告页可能整个漏掉）。
   # 用「场景变化 或 每 GAP 秒保底一帧」的合并表达式。
   GAP="${GAP:-90}"
-  FR=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate \
+  FR=$(ffprobe -v error -select_streams V:0 -show_entries stream=r_frame_rate \
         -of default=nw=1:nk=1 "$SRC" | awk -F/ '{printf "%d", ($2?$1/$2:$1)}')
   FR=${FR:-30}
   STEP=$(( FR * GAP ))
   echo "      帧率 ${FR}fps，保底间隔 ${GAP}s（每 ${STEP} 帧一帧）"
-  ffmpeg -hide_banner -loglevel info -n -i "$SRC" \
+  ffmpeg -hide_banner -loglevel info -n -i "$SRC" -map 0:V:0 \
     -vf "setpts=PTS-STARTPTS,select='gt(scene,0.15)+not(mod(n,${STEP}))',showinfo,scale=${WIDTH}:-2" \
     -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
   "$PY" "$HERE/frame_clock.py" showinfo.log > frame_times.txt
@@ -86,7 +86,7 @@ else
     [[ "$EVERY" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v n="$EVERY" 'BEGIN{exit !(n>0)}' || die 2 "间隔须为正数"
     TARGET="selected_n*$EVERY"
   fi
-  ffmpeg -hide_banner -loglevel info -n -i "$SRC" -map 0:v:0 \
+  ffmpeg -hide_banner -loglevel info -n -i "$SRC" -map 0:V:0 \
     -vf "setpts=PTS-STARTPTS,select='gte(t+0.000000001,$TARGET)',showinfo,scale=$WIDTH:-2" \
     -vsync vfr -frames:v "$MAXF" -q:v 2 frames/f_%05d.jpg 2> showinfo.log
   "$PY" "$HERE/frame_clock.py" showinfo.log > frame_times.txt

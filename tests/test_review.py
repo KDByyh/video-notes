@@ -39,3 +39,21 @@ class WhisperModel:
             self.assertEqual(data['candidates'],[dict(start=2,end=4,text='甲')])
             self.assertIn('存疑',data['status'])
             self.assertEqual(subprocess.run(cmd,env=env,capture_output=True).returncode,2)
+
+    def test_srt_gaps(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d)/'input.srt'
+            out = Path(d)/'out'
+            empty = '1\n00:00:00,000 --> 00:00:01,000\n\n'
+            text = '2\n00:00:01,000 --> 00:00:02,000\n有效\n'
+            for value in [empty, '', empty.replace('01,000','00,000')+text,
+                          text+'\n'+empty, empty+text]:
+                src.write_text(value)
+                result = subprocess.run([sys.executable, S/'speech_review.py', src,
+                                         '--verified-srt','--out',out], capture_output=True)
+                if value == empty+text:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('[1.0-2.0] 有效', (out/'transcript.txt').read_text())
+                else:
+                    self.assertEqual(result.returncode, 2)
+                    self.assertFalse(out.exists())

@@ -38,10 +38,16 @@ def remote(url, *options, cwd=None):
     return run.stdout.strip()
 
 
-def inspect(src):
+def inspect(src, *, allow_audio=False):
     data = json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries',
-        'stream=codec_type,width,height,start_time','-of','json',src],stderr=subprocess.DEVNULL))
-    video = next((s for s in data['streams'] if s['codec_type']=='video'),None)
+        'stream=codec_type,width,height,start_time:stream_disposition=attached_pic:format=duration','-of','json',src],stderr=subprocess.DEVNULL))
+    video = next((s for s in data['streams'] if s['codec_type']=='video'
+                  and not s.get('disposition',{}).get('attached_pic')),None)
+    if not video and allow_audio and any(s['codec_type']=='audio' for s in data['streams']):
+        duration = float(data.get('format',{}).get('duration',0))
+        if not 0 < duration < float('inf'):
+            raise ValueError('音频时长异常')
+        return dict(kind='audio',levels=[],duration=duration,subtitle_source='none')
     if not video:
         raise ValueError('无视频轨道')
     duration = frame_clock.duration(src)
@@ -62,7 +68,9 @@ def probe(locator):
             if not path.stat().st_size:
                 raise ValueError('字幕为空')
             return dict(info,levels=[],subtitle_source='local',kind='subtitle')
-        info.update(inspect(path))
+        info.update(inspect(path, allow_audio=True))
+        if info['kind']=='audio':
+            return info
         return dict(info,levels=[info['height']],subtitle_source='embedded' if info['embedded'] else 'none')
     url = public_url(locator)
     data = json.loads(remote(locator,'--skip-download','--simulate','--write-subs','--write-auto-subs','-J'))
