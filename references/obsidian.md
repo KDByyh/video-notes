@@ -50,7 +50,7 @@ export_cmd=("$PY" "$S/library.py" --library "$LIB" obsidian --vault "$VAULT" --f
 | `path:"课程/公开/Navigation/Concepts/"` | 橙色，概念 |
 | `path:"课程/公开/Navigation/Notes/"` | 绿色，单篇导航 |
 
-参考 [Obsidian 关系图](https://obsidian.md/help/plugins/graph)与[搜索条件](https://obsidian.md/help/plugins/search)。使用核心功能即可。以上为人工检查步骤，本批未实测 GUI。
+参考 [Obsidian 关系图](https://obsidian.md/help/plugins/graph)与[搜索条件](https://obsidian.md/help/plugins/search)。使用核心功能即可。Linux Obsidian 1.15.1 已验证上述路径与深度。选中节点的高亮可能覆盖分组色，切换中心再看相邻节点。应用打开库时可能重排自身配置文件，先用副本试验。
 
 ## 退出
 

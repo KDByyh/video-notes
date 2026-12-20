@@ -94,7 +94,7 @@ math-code 计划强制使用 stable。定格候选仍须核对版面是否写完
 
 ## 安装
 
-使用 4.0.0rc1 时按[独立安装与迁移](INSTALL.md)试装。当前范围见[5b 验收报告](V4.5-RC1.md)。不要直接覆盖已安装的技能。
+使用 4.0.0rc2 时按[独立安装与迁移](INSTALL.md)试装。当前范围见[环境补验](V4.5-ENV.md)和[实片验收](V4.5-RC1.md)。不要直接覆盖已安装的技能。
 
 开发者从仓库根目录生成独立交付文件，输出目录应位于仓库外。将下列三个文件一起交付，另附 INSTALL.md。
 
@@ -127,25 +127,7 @@ python3 scripts/downloader.py                # 打印实际版本和可执行文
 
 ### 有 NVIDIA 显卡时再加一步
 
-不用装完整 CUDA Toolkit，也不用改 PATH，装 pip 版运行库即可：
-
-```bash
-python3 -m pip install -r requirements-cuda.txt
-# = nvidia-cublas-cu12 + nvidia-cudnn-cu12 + cuda-runtime + cuda-nvrtc
-```
-
-脚本启动时会把 `site-packages/nvidia/*/bin` 自动挂进 DLL 搜索路径，并在日志里打印：
-
-```
-[asr] CUDA 运行库 6 个目录已挂载（cublas=OK）
-[asr] 完成 119 句 / 覆盖 300s / 用时 14s (20.8× 实时)  model=small dev=cuda
-```
-
-没装 CUDA 库时会打印一行提示并静默走 CPU，不会报错中断。
-
-> 少了这一步，CTranslate2 会报 `Library cublas64_12.dll is not found or cannot be loaded`；
-> 更坑的是 `int8_float16` 分支会**静默挂死**（不报错、不出结果）。脚本现在会先检测 cublas 是否存在，
-> 缺失就直接跳过 CUDA 分支，不会卡在挂死的路上。
+按[GPU 转写步骤](INSTALL.md#可选-gpu-转写)配置独立环境。Linux 需确保运行库可被动态加载器找到，Windows 才执行 DLL 预检。以完成行的 dev 和诊断文件里的 device 为准。普通模式可回退，缺少可用设备时可指定 --device cpu。
 
 > 模型下载：脚本默认把 `HF_ENDPOINT` 指向 `hf-mirror.com`（国内直连 huggingface 常超时）。
 > `--model auto` 会**优先使用本地已缓存的模型**（medium > small > base > tiny），缓存缺位才下载。

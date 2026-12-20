@@ -1,4 +1,4 @@
-# video-notes 4.0.0rc1 离线安装与迁移
+# video-notes 4.0.0rc2 离线安装与迁移
 
 当前为 Linux 本地发布候选，未正式发布。Linux、Bash 4.3+、Python 3.10+，抽帧和自检需要 ffmpeg、ffprobe。准备可信的同版 package.py、video-notes.zip 和 SHA256SUMS。核对来源后从交付目录执行。摘要用于发现损坏，不能证明发布者身份。安装目录和依赖环境、队列、库分开放置。
 
@@ -15,7 +15,27 @@ export PYTHON="$BASE/env/bin/python"
 bash "$SKILL/scripts/selftest.sh"
 ```
 
-示例是临时试装。离线时使用已有依赖的解释器，或给 pip 加 --no-index 和 --find-links 指向预备好的轮子目录。verify 核对发行文件，忽略新增文件。脚本用 bash 或 Python 调用。按[入口](SKILL.md)从其他目录操作。远程另装 requirements-download.txt，显式设置 VIDEO_NOTES_YTDLP 为环境内 yt-dlp 绝对路径并运行 downloader.py。转写环境用 requirements.txt 和可用模型，Windows NVIDIA 另见 requirements-cuda.txt。可选 webhook 不自动启用。未验证其他平台和宿主自动发现。
+示例是临时试装。离线时使用已有依赖的解释器，或给 pip 加 --no-index 和 --find-links 指向预备好的轮子目录。verify 核对发行文件，忽略新增文件。脚本用 bash 或 Python 调用。按[入口](SKILL.md)从其他目录操作。远程另装 requirements-download.txt，显式设置 VIDEO_NOTES_YTDLP 为环境内 yt-dlp 绝对路径并运行 downloader.py。转写环境用 requirements.txt 和可用模型，NVIDIA 另见下文。可选 webhook 不自动启用。
+
+## Linux 宿主发现
+
+在独立副本验证后再选择宿主。Codex 使用 CODEX_HOME 下的 skills/video-notes（默认 ~/.codex/skills/video-notes），DSH 使用 DSH_HOME 下的 skills/video-notes（默认 ~/.dsh/skills/video-notes）。确保 SKILL.md 就在该目录内。先移走旧版再切换，备份不要留在扫描目录内。重新打开会话查看技能列表，核对名称、描述与加载路径。已验证本机 Codex app-server 的技能列表和 DSH 文件系统注册表，未验证模型能否自动选中任意说法。
+
+## 可选 GPU 转写
+
+先在实际执行环境检查 nvidia-smi 和 CTranslate2 设备数。Linux 已用独立 Python 环境、CUDA 12 运行库和 cuDNN 9 验证。按需在含 requirements.txt 依赖的环境安装下列库，动态库搜索路径仅在子进程内设置。AUDIO 为已授权音频，OUT 为新目录。
+
+```bash
+"$PYTHON" -m pip install -r "$SKILL/requirements-cuda.txt"
+"$PYTHON" -c 'import ctranslate2 as c; print(c.get_cuda_device_count())'
+(
+  LIBS=$("$PYTHON" -c 'import site, pathlib; print(":".join(str(p) for d in site.getsitepackages() for p in pathlib.Path(d,"nvidia").glob("*/lib") if p.is_dir()))')
+  if [ -n "$LIBS" ]; then export LD_LIBRARY_PATH="$LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+  "$PYTHON" "$SKILL/scripts/transcribe.py" "$AUDIO" --out "$OUT" --device cuda --single-attempt --diagnostics
+)
+```
+
+检查 transcript.diagnostics.json 的 device、precision、fallback，实际 device 为 cuda 才算 GPU 成功。诊断含原文，保留在私有目录。普通 auto 模式允许回退。Windows 使用 DLL 搜索路径，未在本轮实机验证。
 
 ## 更新、回退和卸载
 

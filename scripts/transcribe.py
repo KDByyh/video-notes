@@ -84,7 +84,7 @@ def setup_cuda_dlls() -> list[str]:
 def cublas_present(dll_dirs: list[str]) -> bool:
     """确认 cublas64_12.dll 真的能被找到，避免明知必败还去试 CUDA。"""
     if os.name != "nt":
-        return True  # Linux/macOS 交给 ld 自己找，报错也快
+        return True  # 此处只做 Windows DLL 检查，其他平台由后端尝试
     for d in dll_dirs:
         try:
             if any(Path(d, n).is_file() for n in ("cublas64_12.dll", "cublasLt64_12.dll")):
@@ -328,15 +328,12 @@ def main() -> int:
     if len(prompt) > 60:
         print(f"[asr] ⚠ initial_prompt {len(prompt)} 字，超过 60 字会开始带偏断句", file=sys.stderr)
 
-    dlls = setup_cuda_dlls()
-    cuda_ok = cublas_present(dlls)
-    if dlls:
-        print(f"[asr] CUDA 运行库 {len(dlls)} 个目录已挂载（cublas={'OK' if cuda_ok else '缺失'}）",
-              file=sys.stderr)
-    elif a.device != "cpu":
-        print("[asr] 未找到 pip 版 CUDA 运行库，走 CPU。"
-              "需要 GPU 可执行：pip install nvidia-cublas-cu12 nvidia-cudnn-cu12",
-              file=sys.stderr)
+    cuda_ok = True
+    if os.name == "nt" and a.device != "cpu":
+        dlls = setup_cuda_dlls()
+        cuda_ok = cublas_present(dlls)
+        if not cuda_ok:
+            print("[asr] 未找到 Windows cuBLAS DLL，跳过 CUDA，尝试 CPU", file=sys.stderr)
 
     glossary = load_glossary(a.glossary, a.domain)
     print(f"[asr] 术语 {len(glossary)} 条（domain={a.domain or '全部'}）"
