@@ -26,9 +26,10 @@ class Webhook(unittest.TestCase):
         self.addCleanup(isolated.stop)
         self.key = hook.token()
 
-    def request(self, method='POST', path='/hook', origins=(), keys=(), length=None):
+    def request(self, method='POST', path='/hook', origins=(), keys=(), length=None, extra=()):
         body = b'{"url":"https://example.org/video"}' if method == 'POST' else b''
         headers = [f'{method} {path} HTTP/1.0', f'Content-Length: {len(body) if length is None else length}']
+        headers.extend(extra)
         headers.extend('Origin: '+v for v in origins)
         headers.extend('X-Token: '+v for v in keys)
         if method == 'OPTIONS':
@@ -91,6 +92,20 @@ class Webhook(unittest.TestCase):
             self.assertEqual(response.status, 400)
             self.assertNotIn(b'local-private', body)
         self.assertFalse(self.queue.exists())
+
+    def test_ambiguous_framing_never_enqueues(self):
+        for header in ('Content-Length: 1', 'Transfer-Encoding: chunked'):
+            response, _ = self.request(keys=[self.key], extra=[header])
+            self.assertEqual(response.status, 400)
+        self.assertFalse(self.queue.exists())
+
+    def test_existing_token_reused_and_rotation_takes_effect(self):
+        replacement = 'ab' * 16
+        self.token.write_text(replacement + '\n', encoding='ascii')
+        self.assertEqual(self.request(keys=[self.key])[0].status, 403)
+        self.assertFalse(self.queue.exists())
+        self.assertEqual(self.request(keys=[replacement])[0].status, 200)
+        self.assertEqual(self.token.read_text(encoding='ascii'), replacement + '\n')
 
     def test_storage_error_is_private(self):
         with patch.object(hook.store, 'enqueue', side_effect=OSError(str(self.queue))):
