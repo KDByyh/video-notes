@@ -94,16 +94,15 @@ math-code 计划强制使用 stable。定格候选仍须核对版面是否写完
 
 ## 安装
 
-使用 4.0.0rc2 时按[独立安装与迁移](INSTALL.md)试装。当前范围见[环境补验](V4.5-ENV.md)和[实片验收](V4.5-RC1.md)。不要直接覆盖已安装的技能。
+使用 4.0.0rc2 前请读[已知限制](RC2-LIMITS.md)和[审计报告](V4.5-CLOSE.md)，按[独立安装与迁移](INSTALL.md)试装。不要直接覆盖已安装的技能。
 
-开发者从仓库根目录生成独立交付文件，输出目录应位于仓库外。将下列三个文件一起交付，另附 INSTALL.md。
+在可信仓库根目录生成五成员外包并核对。新构建使用固定 ZIP 元数据。原始 RC2 外包摘要见上方报告，校验原件时另传 --sha256。内层 ZIP 和各成员内容可逐字节比对。
 
 ```bash
 set -eu
 OUT=$(mktemp -d)
-python3 package.py build "$OUT/video-notes.zip"
-cp package.py INSTALL.md "$OUT/"
-(cd "$OUT" && sha256sum package.py video-notes.zip > SHA256SUMS)
+python3 release.py build "$OUT/video-notes-4.0.0rc2.zip"
+python3 release.py audit "$OUT/video-notes-4.0.0rc2.zip"
 echo "$OUT"
 ```
 
@@ -231,28 +230,15 @@ python3 scripts/check-notes.py "视频总结/<短名>/<标题>-视频总结.md" 
 
 浏览器按钮只投递链接。切换工作区后，指定要处理的条目，笔记默认发布到该工作区的 `视频总结/`。
 
-**队列是全局的，不在工作区里**：
+队列默认目录为用户主目录下的 `.dsh/video-notes-hook/`。数据目录可用环境变量 VIDEO_NOTES_QUEUE_DIR 覆盖。命令行用 `python3 scripts/queue.py list --json` 查看待办。指定 ID 处理、回写与中断恢复见[队列指南](references/queue.md)。
 
+RC2 默认不启用浏览器投递，建议保持关闭，详见[已知限制](RC2-LIMITS.md)。服务不会自动注册计划任务。已有测试环境如需手动验证，可在隔离目录运行以下命令。只在该前台窗口按 Ctrl+C 停止。
+
+```bash
+VIDEO_NOTES_QUEUE_DIR="$(mktemp -d)" python3 webhook/hook_server.py
 ```
-%USERPROFILE%\.dsh\video-notes-hook\
-├── queue.jsonl     # 每行一条 {"id","ts","url","title","status"}
-├── hook.log        # 启动与入队日志
-└── token.txt       # 32 位校验串
-```
 
-代码在仓里（`webhook/`），数据在仓外——换工作区、删工作区都不影响队列。数据目录可用环境变量 `VIDEO_NOTES_QUEUE_DIR` 覆盖。
-
-命令行用 `python3 scripts/queue.py list --json` 查看待办。投递、指定 ID 处理、回写与中断恢复见[队列指南](references/queue.md)。
-
-浏览器侧（Edge + 篡改猴）：把 `webhook/bili-notes.user.js` 里的 `__TOKEN__` 换成 `token.txt` 的内容，装进篡改猴后 B 站视频页右下角会出现「📝 提取笔记」。
-
-服务侧只需一处：
-
-```powershell
-# 常驻 + 看门狗（登录启动，每 2 分钟检查一次，挂了自动拉起）
-schtasks /query /tn dsh-hook-server
-curl.exe http://127.0.0.1:8765/health      # {"ok":true,"queue":"…","pending":7,"done":14}
-```
+首次向 /hook 投递时生成本地 token.txt，未提供有效令牌的投递会被拒绝。保留仓库内 __TOKEN__ 占位符。浏览器配置只在私有副本上操作，不能提交真实令牌。健康响应含本地路径，不要公开。
 
 ---
 
@@ -281,7 +267,7 @@ curl.exe http://127.0.0.1:8765/health      # {"ok":true,"queue":"…","pending":
 | `scripts/queue.py` | 全局投递队列的读写（`path`/`list`/`add`/`done`/`fail`），换工作区照样能用 |
 | `webhook/hook_server.py` | 本机 `127.0.0.1:8765`，接浏览器按钮投递，写全局队列 |
 | `webhook/bili-notes.user.js` | 篡改猴脚本模板（`__TOKEN__` 换成数据目录里的 token） |
-| `webhook/start-hook.bat` | 手动启动服务（正常由计划任务保活） |
+| `webhook/start-hook.bat` | 旧 Windows 启动器，RC2 暂不推荐使用 |
 | `references/task-template.md` | 长视频派子代理用的任务卡（可选） |
 | `references/glossary.md` | ASR 系统性错词替换表，按「通用 / 数学建模 / Git / 视频」分节 |
 | `references/presets.md` | talk / screen / board / math-code 四档抽帧参数 |
