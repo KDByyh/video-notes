@@ -4,7 +4,7 @@
 
 **下一项**　用户指定下一批视频后，继续使用独立 RC3 制作笔记，按[卡片导出说明](references/obsidian.md#按知识点阅读开发版)使用开发版导出。验证真实增量合并、分歧保留和手改保护，补验 Obsidian 界面。保留冻结包、试用反馈及[已知限制](docs/releases/RC3-LIMITS.md)。不自行选片或发布，浏览器保持关闭。
 
-文档入口见 [使用与开发索引](docs/README.md)。
+首页已采用[家庭网络示例](examples/home-network/开始阅读.md)。文档入口见 [使用与开发索引](docs/README.md)。
 
 ## 新对话直接发送
 
@@ -30,6 +30,7 @@
 | V4.4 / 4b | 已完成 | 跨片比较、收藏路线与显式保存，见最近记录 |
 | V4.5 / 5a | 已完成 | 短入口、运行引用、跨工作区与隔离试用，见最近记录 |
 | V4.5 / 5b | RC3 已冻结，Linux 试用中，实机与真人暂缓 | [试用](docs/releases/RC3-TRIAL.md) · [安全整改](docs/releases/V4.5-SECURITY.md) · [审计与交付](docs/releases/V4.5-CLOSE.md) · [跨平台与试读准备](docs/releases/V4.5-READY.md) · [环境补验](docs/releases/V4.5-ENV.md) · [RC1 实片、成本和范围](docs/releases/V4.5-RC1.md) · [隔离迁移](docs/releases/V4.5-ACCEPTANCE.md) |
+| 真实案例展示 | 已完成 | README 家庭网络案例、示例 ZIP 和两张 Obsidian 截图 |
 | 开源文档整理 | 已完成 | [首页](README.md)与[分类索引](docs/README.md)，示例检索与回归见最近记录 |
 
 ## 已冻结的工作与风险
@@ -57,6 +58,10 @@
 ## 每次交接如何更新
 
 完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](docs/design/DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
+
+### 家庭网络示例
+
+**2026-12-22**　从试用阅读库选编两篇视频笔记、八张卡片、路线和入口。隔离 Obsidian 截图见 docs/images，未采集原桌面。仅展示示例副本，未验完整用户库增量导出。README 临时库检索 NAT 命中 02:07 与 38:23。ZIP 仅含与目录一致的 12 篇 Markdown，均从入口可达。12 个原片链接时间参数与标注一致，未在线复播。语法检查、194 项回归（含 90 秒合成片）、自检 5/5 通过，无跳过。下一项仍为指定视频增量验证。
 
 ### 开源文档整理
 

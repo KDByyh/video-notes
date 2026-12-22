@@ -11,7 +11,7 @@
 | 分批处理收藏的视频 | [投递、认领和恢复](../references/queue.md) |
 | 导入旧稿和记录进度 | [旧稿来源](cli.md#来源标识与旧稿预览) · [索引与学习记录](../references/library.md) |
 | 对照多篇笔记 | [单篇追问](../references/followup.md) · [比较与学习路线](../references/synthesis.md) |
-| 按概念串读 | [示例库](../examples/obsidian/Vault) · [Obsidian 导出与知识卡片](../references/obsidian.md) |
+| 按概念串读 | [家庭网络示例](../examples/home-network/开始阅读.md) · [导出练习](../examples/obsidian/Vault) · [Obsidian 导出与知识卡片](../references/obsidian.md) |
 
 ## 开发与贡献
 

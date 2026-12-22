@@ -4,21 +4,28 @@
 
 video-notes 是给 Codex、DSH 等智能体宿主使用的 Skill。你指定视频，脚本在本机处理字幕、转写、抽帧和索引，智能体结合画面写笔记、回答追问。单篇可以离线阅读，积累多篇后再按需启用知识库和 Obsidian。
 
-[试读示例](#两笔订单为什么变成三行) · [快速开始](#快速开始) · [命令行手册](docs/cli.md) · [安装与迁移](INSTALL.md) · [全部文档](docs/README.md)
+[试读示例](#能上网为什么从外面连不回家) · [快速开始](#快速开始) · [命令行手册](docs/cli.md) · [安装与迁移](INSTALL.md) · [全部文档](docs/README.md)
 
 > **Linux 开发版 `4.0.0rc4.dev0`** · 尚未正式发布。知识卡片已进入当前源码，冻结的 [RC3 试用包](docs/releases/RC3-TRIAL.md) 不含此功能。Windows 和 macOS 尚未完成实机验收。
 
-## 两笔订单为什么变成三行？
+## 能上网，为什么从外面连不回家？
 
-假设你看过两节数据整理课。第一节讲商品表查重，第二节讲订单合并。过了一个月，你只记得出问题的商品编号是 **A17**。
+手机能收到网站的回复，家里的电脑却收不到外面主动发来的请求。区别在哪？
 
-| 从哪里读 | 能找到什么 |
-| --- | --- |
-| [① 商品表能直接合并吗？](examples/obsidian/Vault/Videos/check/查重-视频总结.md) | A17 出现了两次。先检查规格，直接删行可能丢掉一种商品。 |
-| [② 唯一键](examples/obsidian/Vault/Navigation/Concepts/唯一键-9a5aba2a7be46506.md) | 两节课分别叫它「唯一键」和「唯一标识列」。确认别名后，两个说法都能带你找到相关笔记。 |
-| [③ 两笔订单为什么变成三行？](examples/obsidian/Vault/Videos/join/核对行数-视频总结.md) | A17 匹配两行，B08 匹配一行。若两表都有规格列，可以改用编号和规格一起匹配，再逐笔核对。 |
+打开 [NAT 知识卡片](examples/home-network/NAT.md)，两门课的解释就放在了一起。[计算机网络速通 · 38:23](https://www.bilibili.com/video/BV1HGpY6XEdE/?t=2303) 讲路由器怎样记录映射，[公网访问与内网穿透 · 02:07](https://www.bilibili.com/video/BV1Qq4y1w7F5/?t=127) 用手机上网举例。网页响应能沿着已有的映射回来。外面主动发来的新请求该交给谁？顺着卡片读到[端口转发](examples/home-network/端口转发.md)，就能看到路由器如何做出选择。
 
-这是仓库自带的两篇虚构练习。直接点开就能串读，也可以[复制到 Obsidian](references/obsidian.md#先试两篇)。
+![Obsidian 中的 NAT 卡片并列两门课的时间点，右侧关系图连接视频笔记与知识卡片](docs/images/nat-graph.png)
+
+**[在线试读](examples/home-network/开始阅读.md) · [跟着八个问题复习](examples/home-network/学习路线.md) · [下载示例库 ZIP](https://github.com/KDByyh/video-notes/raw/refs/heads/main/examples/home-network.zip)**
+
+这份示例从真实试用库中节选，包含 **2 篇视频笔记、8 张知识卡片和 1 条学习路线**。解压后用 Obsidian 打开「家庭网络示例」文件夹，从「开始阅读」进入。也可以直接用 Markdown 阅读器打开。笔记中的时间链接指向 B 站原片，示例包不含视频、字幕或原片截图。
+
+<details>
+<summary>查看 Obsidian 中的 NAT 搜索结果和八步学习路线</summary>
+
+![左侧按 NAT 检索两篇笔记，右侧从地址、连接方向到域名解析列出八个复习问题](docs/images/nat-search.png)
+
+</details>
 
 ## 从一段视频到一套笔记
 
@@ -27,7 +34,7 @@ video-notes 是给 Codex、DSH 等智能体宿主使用的 Skill。你指定视�
 - **带着问题回查。** 按来源和分集查重，按关键词找到章节。比较多篇时保留出处和分歧。要核对原话，需有获准使用的对应转写。[单篇追问](references/followup.md) · [跨片比较](references/synthesis.md)
 - **保留自己的学习记录。** Markdown 和相对路径图片可以一起搬走，SQLite 索引可以重建。收藏、进度和私人批注单独保存。导出前预览变更，遇到手改冲突会停下。[知识库](references/library.md) · [知识卡片](references/obsidian.md#按知识点阅读开发版)
 
-**一次实际试用**中，3 篇视频笔记整理出 33 张带时间出处的知识卡片、3 张领域概览和 1 条七步学习路线。7 对卡片经确认后双向关联。助手撰写卡片，导出器按配置生成页面。这次检查覆盖 42 个页面的可达性和 216 个本地链接，尚未验证新版卡片的界面效果和学习收益。[试用记录](PROJECT-STATUS.md#首批试用与知识卡片)
+**首轮试用**中，3 篇视频笔记整理出 33 张带时间出处的知识卡片、3 张领域概览和 1 条七步学习路线。7 对卡片经确认后双向关联。助手撰写卡片，导出器按配置生成页面。这次检查覆盖 42 个页面的可达性和 216 个本地链接，本页截图来自重新编排的示例副本，学习收益尚未验证。[试用记录](PROJECT-STATUS.md#首批试用与知识卡片)
 
 ## 快速开始
 
@@ -44,13 +51,14 @@ python3 -m pip install -r requirements-core.txt
 
 LIB="$(mktemp -d)/library"
 python3 scripts/library.py --library "$LIB" init
-cp -R examples/obsidian/Vault/Videos/. "$LIB/Videos/"
-cp -R examples/obsidian/Vault/Navigation "$LIB/"
+for title in 计算机网络速通 公网访问与内网穿透; do
+  cp "examples/home-network/$title.md" "$LIB/Videos/$title-视频总结.md"
+done
 python3 scripts/library.py --library "$LIB" index
-python3 scripts/library.py --library "$LIB" search A17 --per-note
+python3 scripts/library.py --library "$LIB" search NAT --per-note
 ```
 
-搜索结果应包含上面的两篇笔记和命中章节。示例没有真实视频来源，建索引时会列入 `unknown`。
+搜索结果应同时命中《计算机网络速通》和《公网访问与内网穿透》。上面的命令只复制两篇笔记用于检索。要沿着卡片链接阅读，请打开完整的 [示例目录](examples/home-network/开始阅读.md)。
 
 ### 做自己的第一篇笔记
 
