@@ -38,7 +38,7 @@ class Package(unittest.TestCase):
         self.assertEqual(package('build', self.base/'second.zip'), self.digest)
         with zipfile.ZipFile(self.archive) as z:
             manifest = json.loads(z.read('manifest.json'))
-            self.assertEqual(manifest['version'], '4.0.0rc3')
+            self.assertEqual(manifest['version'], '4.0.0rc4.dev0')
             self.assertEqual(sorted(z.namelist()), sorted([*manifest['files'], 'manifest.json']))
             for name, digest in manifest['files'].items():
                 self.assertNotRegex(name, r'(^\.|__pycache__|token.txt|queue.jsonl|trial|result_candidates|hd_retest|^tests/|AGENTS)')

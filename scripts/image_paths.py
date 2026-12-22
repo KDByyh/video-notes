@@ -47,7 +47,7 @@ def canonical(raw, base):
     return ref
 
 
-def references(line, base):
+def spans(line):
     pos = 0
     while match := START.search(line, pos):
         start = pos = match.end()
@@ -63,7 +63,12 @@ def references(line, base):
             pos += 1
         if depth:
             raise ValueError(f'图片路径括号未闭合 {line[start:]}')
-        yield canonical(line[start:pos-1], base)
+        yield start, pos-1
+
+
+def references(line, base):
+    for start, end in spans(line):
+        yield canonical(line[start:end], base)
 
 
 def slug(label):

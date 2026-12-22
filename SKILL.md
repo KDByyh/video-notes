@@ -16,7 +16,7 @@ description: 将视频链接、BV 号或获准的本地素材整理为可离线�
 | 追问已有内容 | 按[单篇追问](references/followup.md)核对选定章节。仅在有授权且确需原话时取相交转写。 |
 | 多片比较、收藏路线 | 按[跨片综合](references/synthesis.md)保留各方出处与分歧。路线默认只读，明确要求保存才写。 |
 | 阅读进度、收藏、批注、统计 | 按[学习记录](references/library.md#学习记录与统计)精确匹配 note_id。明确要求才写入，先读指纹再带 --if-match。私人内容按需查看。 |
-| 建库、旧稿映射、重建或导航 | 按[知识库](references/library.md)先预览，确认后应用。已有库导出另看[Obsidian](references/obsidian.md)。 |
+| 建库、旧稿映射、重建或导航 | 按[知识库](references/library.md)先预览，确认后应用。已有库导出、知识卡片与按专题学习另看[Obsidian](references/obsidian.md)。 |
 
 ## 从当前工作区执行
 

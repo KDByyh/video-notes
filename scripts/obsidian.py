@@ -17,8 +17,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest() if data is not None else None
 
 
-def payload(lib):
-    pages, pending, docs = navigation.render(lib)
+def payload(lib, rendered=None):
+    pages, pending, docs = rendered or navigation.render(lib)
     if lib.videos.relative_to(lib.root).parts[0].casefold() == 'navigation':
         raise Conflict('公开笔记与导航重叠')
     for nid, doc in docs.items():
@@ -42,13 +42,15 @@ def payload(lib):
     return pages, pending
 
 
-def destination(lib, vault, folder):
+def destination(lib, vault, folder, *, cards_mode=False):
     vault = task.cli_path(vault)
     rel = Path(folder)
     if not vault.is_dir() or not vault.name or vault.name.startswith('.'):
         raise Conflict('请先建立 Vault 目录')
     if vault.is_relative_to(lib.root) or lib.root.is_relative_to(vault):
         raise Conflict('请使用与知识库分开的 Vault')
+    if cards_mode and folder == '.':
+        return vault
     if (not rel.parts or rel.anchor or '\\' in folder or ':' in folder
             or any(p.startswith('.') or p.casefold() == 'learning' for p in rel.parts)):
         raise Conflict('请选择 Vault 内的公开相对子目录')
@@ -64,7 +66,8 @@ def check_parent(path):
 
 
 def export(lib, args):
-    base = destination(lib,args.vault,args.folder)
+    cards_mode = getattr(args, 'cards', False)
+    base = destination(lib, args.vault, args.folder, cards_mode=cards_mode)
     manifest = base/MANIFEST
     check_parent(manifest)
     before = navigation.current(manifest)
@@ -81,7 +84,14 @@ def export(lib, args):
     changes = []
     after = None
     if not args.detach:
-        pages, report['unconfirmed'] = payload(lib)
+        if cards_mode:
+            import cards
+            rendered = navigation.render(lib)
+            public, pending = payload(lib, rendered)
+            pages = cards.render(lib, public, rendered[2])
+            report['unconfirmed'] = pending
+        else:
+            pages, report['unconfirmed'] = payload(lib)
         previous = old.get('files',{})
         files = {}
         for rel,data in sorted(pages.items()):

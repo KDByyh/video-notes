@@ -7,7 +7,7 @@ import shutil
 import sys
 import zipfile
 
-VERSION = '4.0.0rc3'
+VERSION = '4.0.0rc4.dev0'
 FILES = """
 INSTALL.md
 requirements-core.txt
@@ -39,6 +39,7 @@ requirements-cuda.txt
 requirements-download.txt
 requirements.txt
 scripts/assemble-notes.sh
+scripts/cards.py
 scripts/check-notes.py
 scripts/comparison.py
 scripts/crop-zoom.sh

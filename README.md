@@ -101,8 +101,8 @@ math-code 计划强制使用 stable。定格候选仍须核对版面是否写完
 ```bash
 set -eu
 OUT=$(mktemp -d)
-python3 release.py build "$OUT/video-notes-4.0.0rc3.zip"
-python3 release.py audit "$OUT/video-notes-4.0.0rc3.zip"
+python3 release.py build "$OUT/video-notes-4.0.0rc4.dev0.zip"
+python3 release.py audit "$OUT/video-notes-4.0.0rc4.dev0.zip"
 echo "$OUT"
 ```
 
@@ -342,3 +342,7 @@ python3 scripts/reading_trial.py OLD/index.md NEW/index.md --logs OLD_WORK/readl
 ```
 
 先为同一视频写下章节、必要画面和问题，再用相同素材生成 standard 与分层版。读者只看其中一版，记录从开始到读完的分钟数，闭卷按同一组题评分。用 `--observations FILE` 传 JSON，如 `{"standard":{"minutes":12,"correct":4,"questions":5},"layered":{}}`。另可登记 missed_steps、input_tokens、output_tokens、peak_context、interventions，均为实测计数。未知输出 null。两版共用证据时注明共享，不要重复计费。
+
+### 按知识点阅读（开发版）
+
+可选 [Obsidian 知识卡片](references/obsidian.md#按知识点阅读开发版) 使用平铺视频、独立附件、专题概览和带时间出处的短卡片。确认关系后再增量更新。沿用预览指纹和手改保护，默认导出不变。

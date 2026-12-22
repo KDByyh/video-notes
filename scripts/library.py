@@ -75,6 +75,7 @@ def main():
     vault = sub.add_parser('obsidian',help='预览导出到独立 Vault 或解除管理')
     vault.add_argument('--vault',required=True,help='已有 Vault 根目录')
     vault.add_argument('--folder',required=True,help='Vault 内的相对子目录')
+    vault.add_argument('--cards', action='store_true', help='从 cards.json 生成知识卡片和专题导航')
     vault.add_argument('--detach',action='store_true',help='仅移除导出清单，保留全部内容')
     confirm = vault.add_mutually_exclusive_group()
     confirm.add_argument('--dry-run',action='store_true',help='只读预览（默认）')

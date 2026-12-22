@@ -1,6 +1,6 @@
-# video-notes 4.0.0rc3 离线安装与迁移
+# video-notes 4.0.0rc4.dev0 离线安装与迁移
 
-当前为 Linux 本地发布候选，未正式发布。Linux、Bash 4.3+、Python 3.10+，抽帧和自检需要 ffmpeg、ffprobe。准备可信的同版 package.py、video-notes.zip 和 SHA256SUMS。核对来源后从交付目录执行。摘要用于发现损坏，不能证明发布者身份。安装目录和依赖环境、队列、库分开放置。
+当前源码为 Linux 本地开发版，未正式发布。Linux、Bash 4.3+、Python 3.10+，抽帧和自检需要 ffmpeg、ffprobe。准备可信的同版 package.py、video-notes.zip 和 SHA256SUMS。核对来源后从交付目录执行。摘要用于发现损坏，不能证明发布者身份。安装目录和依赖环境、队列、库分开放置。
 
 ```bash
 set -eu
