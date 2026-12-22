@@ -1,8 +1,8 @@
 # video-notes 技术架构
 
-2026-12-20 [RC1](V4.5-RC1.md) 中本地音频以 audio 和空档位列表表示，视频探测、源时钟及抽帧排除附带封面。纯口述沿用零图分支。SRT 先检查时间再忽略空时段，整份无文字时拒绝导入。索引计数与图注秒值集合分开维护。
+2026-12-20 [RC1](../releases/V4.5-RC1.md) 中本地音频以 audio 和空档位列表表示，视频探测、源时钟及抽帧排除附带封面。纯口述沿用零图分支。SRT 先检查时间再忽略空时段，整份无文字时拒绝导入。索引计数与图注秒值集合分开维护。
 
-2026-12-20 独立交付边界见 [package.py](package.py)。构建只读取明列的运行文件，按固定顺序和时间写 ZIP。安装端对照同版安装器的清单、外部 SHA-256 和包内 manifest.json，拒绝重复条目、额外路径与已存在的目标。verify 检查受管文件，不扫描本地新增文件。更新采用并排目录，用户数据由[迁移流程](INSTALL.md)单独处理。
+2026-12-20 独立交付边界见 [package.py](../../package.py)。构建只读取明列的运行文件，按固定顺序和时间写 ZIP。安装端对照同版安装器的清单、外部 SHA-256 和包内 manifest.json，拒绝重复条目、额外路径与已存在的目标。verify 检查受管文件，不扫描本地新增文件。更新采用并排目录，用户数据由[迁移流程](../../INSTALL.md)单独处理。
 
 2026-12-19 实施补充见 [v4.0 计划 §3](V4-PLAN.md)。新库已将可变学习记录与只读发布目录分开，旧 YAML 状态兼容读取。私有转写继续存于成品外。以下早期布局示例不代表当前接口。
 
@@ -12,19 +12,19 @@
 
 | 部分 | 仓库已有实现 | 计划改动 |
 | --- | --- | --- |
-| 编排 | [SKILL.md](SKILL.md) 由宿主 Agent 解释执行 | 程序统一任务状态、档位和预算，Agent 负责语义判断 |
-| 素材 | [抽帧](scripts/fetch-hd.sh)、[稳定帧](scripts/extract-stable.py)、[转写](scripts/transcribe.py)、[合并](scripts/merge-transcript.py) | 独立临时目录，按需保留带时间戳的证据 |
-| 交付 | [选图](scripts/pick-images.py)、[组装](scripts/assemble-notes.sh)、[笔记检查](scripts/check-notes.py)、[代码检查](scripts/verify-code.py) | 先校验后发布，清理仅限本次生成的文件 |
-| 投递 | [本地服务](webhook/hook_server.py) 与 [全局队列](scripts/queue.py) | 保留主动触发，更新时防止覆盖并发投递 |
+| 编排 | [SKILL.md](../../SKILL.md) 由宿主 Agent 解释执行 | 程序统一任务状态、档位和预算，Agent 负责语义判断 |
+| 素材 | [抽帧](../../scripts/fetch-hd.sh)、[稳定帧](../../scripts/extract-stable.py)、[转写](../../scripts/transcribe.py)、[合并](../../scripts/merge-transcript.py) | 独立临时目录，按需保留带时间戳的证据 |
+| 交付 | [选图](../../scripts/pick-images.py)、[组装](../../scripts/assemble-notes.sh)、[笔记检查](../../scripts/check-notes.py)、[代码检查](../../scripts/verify-code.py) | 先校验后发布，清理仅限本次生成的文件 |
+| 投递 | [本地服务](../../webhook/hook_server.py) 与 [全局队列](../../scripts/queue.py) | 保留主动触发，更新时防止覆盖并发投递 |
 | 知识库 | Markdown、图片、来源及帧索引文件 | 可选 SQLite、概念关联、Obsidian 和按需检索 |
 
-V4.1 已实现的单篇约定见 [图片路径与补图](references/quality.md#图片路径与补图)。[image_paths.py](scripts/image_paths.py) 提供文件名规范化、正文图片解析和边界检查。组装调用校验器，补图与校验共用解析结果。[frame_clock.py](scripts/frame_clock.py) 以第一路视频流的起点和时间基选择实际帧。稳定帧、补图和离线候选共用取帧实现。普通间隔抽帧仍以首帧为零点，帧索引存九位小数秒。
+V4.1 已实现的单篇约定见 [图片路径与补图](../../references/quality.md#图片路径与补图)。[image_paths.py](../../scripts/image_paths.py) 提供文件名规范化、正文图片解析和边界检查。组装调用校验器，补图与校验共用解析结果。[frame_clock.py](../../scripts/frame_clock.py) 以第一路视频流的起点和时间基选择实际帧。稳定帧、补图和离线候选共用取帧实现。普通间隔抽帧仍以首帧为零点，帧索引存九位小数秒。
 
 以下按组件说明运行流程。可执行示例见技能入口及其引用的指南。
 
 ## 2. 组件与执行顺序
 
-V4.5 / 5a 由[技能入口](SKILL.md)按意图分流。裸链接默认只投递，直接要求总结时只制作指定素材。队列范围和单篇任务标识分别管理，查阅已有笔记不启动制作。运行引用均在技能内，不要求开发文档。Bash 从入口绝对路径加载 [runtime.sh](scripts/runtime.sh)，将同一个 Python 3.10+ 解释器传给子脚本，工作目录仍是用户选择的位置。退出状态按[制作恢复](references/production.md#失败恢复)、[队列](references/queue.md)及[知识库](references/library.md)分别解释。
+V4.5 / 5a 由[技能入口](../../SKILL.md)按意图分流。裸链接默认只投递，直接要求总结时只制作指定素材。队列范围和单篇任务标识分别管理，查阅已有笔记不启动制作。运行引用均在技能内，不要求开发文档。Bash 从入口绝对路径加载 [runtime.sh](../../scripts/runtime.sh)，将同一个 Python 3.10+ 解释器传给子脚本，工作目录仍是用户选择的位置。退出状态按[制作恢复](../../references/production.md#失败恢复)、[队列](../../references/queue.md)及[知识库](../../references/library.md)分别解释。
 
 ```text
 用户指定链接或队列项
@@ -102,13 +102,13 @@ status: unread
 
 兼容旧版 `*-视频总结.md`、`index.md` 与无文件头笔记。优先从同目录来源文件恢复标识，无法判断的记录标为待确认。默认只读扫描，不批量改名或重写旧文件。遇到未知版本保留原件并报告。
 
-[metadata.py](scripts/metadata.py) 从公开链接或本地 SHA-256 解析来源。默认分集为 p1，未识别的来源写 null。task 在建暂存目录时分配 UUID，重试沿用。publish 在计算清单哈希前写入文件头，publication.json 同时记录 note_id 与 source_id。修订通过 revision_of 指向前版 ID，未映射且无 ID 的单篇旧稿使用 legacy- 加原 Markdown 的 SHA-256 作为版本引用，仅在同一来源内定位，不作来源键。
+[metadata.py](../../scripts/metadata.py) 从公开链接或本地 SHA-256 解析来源。默认分集为 p1，未识别的来源写 null。task 在建暂存目录时分配 UUID，重试沿用。publish 在计算清单哈希前写入文件头，publication.json 同时记录 note_id 与 source_id。修订通过 revision_of 指向前版 ID，未映射且无 ID 的单篇旧稿使用 legacy- 加原 Markdown 的 SHA-256 作为版本引用，仅在同一来源内定位，不作来源键。
 
 单篇预览交叉核对文件头、source.json、publication.json 与可选映射。显式确认才在库内写入 .video-notes/mappings/<相对路径的 SHA-256>.json，记录相对路径、文件摘要及两个标识。整库移动不影响相对路径。原文件变化时报冲突，单篇目录改名后，只有原路径消失、来源可独立确定、文件摘要相同且候选唯一时才恢复旧映射。
 
 ### 独立学习记录
 
-[learning.py](scripts/learning.py) 按稳定 note_id 读写库根下的单篇 Markdown。文件头版本 1 保存 note_id、source_id、status、favorite、last_read 和 questions。每条问题包含 text、resolved，按追加顺序编号。批注追加到 Markdown 正文，保留手写区。状态、收藏和最近阅读逐字段优先读学习记录，再读旧稿 YAML，缺省为 unread、未收藏、无时间。阅读时间仅显式记录，统一为 UTC。统计基于索引中的笔记集合和当前 Markdown，不将批注及问题写进 SQLite。
+[learning.py](../../scripts/learning.py) 按稳定 note_id 读写库根下的单篇 Markdown。文件头版本 1 保存 note_id、source_id、status、favorite、last_read 和 questions。每条问题包含 text、resolved，按追加顺序编号。批注追加到 Markdown 正文，保留手写区。状态、收藏和最近阅读逐字段优先读学习记录，再读旧稿 YAML，缺省为 unread、未收藏、无时间。阅读时间仅显式记录，统一为 UTC。统计基于索引中的笔记集合和当前 Markdown，不将批注及问题写进 SQLite。
 
 写入核对当前笔记与索引指纹、来源和学习记录版本。--if-match 支持跨命令检查，取值为学习文件 SHA-256 或 missing。写者和索引更新共用文件锁，持锁复核原稿及学习文件，首次写入拒绝覆盖，后续同目录原子替换并回读。外部编辑器不参与该锁，避免同时保存。冲突保留待核对的文件。单篇迁移需保留稳定 ID 和对应学习文件。
 
@@ -124,31 +124,31 @@ status: unread
 
 ### 单篇追问
 
-[followup.py](scripts/followup.py) 复用 search 与 show。--per-note 用窗口函数在每篇中优先选择正文命中，普通检索仍按章列出。追问仅在单章唯一命中后复用学习记录的原稿指纹及身份核对，按字符偏移返回片段。章节时间是文本提示，调用方核对后显式给出视频时间窗。
+[followup.py](../../scripts/followup.py) 复用 search 与 show。--per-note 用窗口函数在每篇中优先选择正文命中，普通检索仍按章列出。追问仅在单章唯一命中后复用学习记录的原稿指纹及身份核对，按字符偏移返回片段。章节时间是文本提示，调用方核对后显式给出视频时间窗。
 
-[evidence.py](scripts/evidence.py) 写入 source 并保留已有 part、source_id。读取时流式扫描指定的本地 JSONL，只有相交行可进入回答，逐行核对来源和分集。任一相交行来源冲突即丢弃本次全部转写。旧存档按已有 source 解析。私有内容不入 SQLite。命令不联网探测原片，语义冲突由宿主按[追问指南](references/followup.md)列出。
+[evidence.py](../../scripts/evidence.py) 写入 source 并保留已有 part、source_id。读取时流式扫描指定的本地 JSONL，只有相交行可进入回答，逐行核对来源和分集。任一相交行来源冲突即丢弃本次全部转写。旧存档按已有 source 解析。私有内容不入 SQLite。命令不联网探测原片，语义冲突由宿主按[追问指南](../../references/followup.md)列出。
 
 ### 跨片综合与收藏路线
 
-[compare](scripts/comparison.py) 复用单章指纹检查，按选择顺序返回编号片段和缺口。宿主提出比较结论，命令检查引用范围、可用性和各类结论的笔记覆盖数。同源修订另行提示。只读公开笔记，语义判断、冲突解释与最终引用由宿主负责。
+[compare](../../scripts/comparison.py) 复用单章指纹检查，按选择顺序返回编号片段和缺口。宿主提出比较结论，命令检查引用范围、可用性和各类结论的笔记覆盖数。同源修订另行提示。只读公开笔记，语义判断、冲突解释与最终引用由宿主负责。
 
-[route](scripts/study_route.py) 扫描时在内存中保留前置要求和旧稿收藏、阅读状态，复用 Learning 的优先级规则与已确认的领域别名。显式 note:ID 或唯一概念候选建立前置关系。拓扑排序只推进无缺口的未完成收藏，候选队列优先续读。未解决的依赖阻止下游排入路线。仅显式 --save 使用学习记录的原子新建和回读校验，写入 Learning/Routes，保留旧快照。详见[用户指南](references/synthesis.md)。
+[route](../../scripts/study_route.py) 扫描时在内存中保留前置要求和旧稿收藏、阅读状态，复用 Learning 的优先级规则与已确认的领域别名。显式 note:ID 或唯一概念候选建立前置关系。拓扑排序只推进无缺口的未完成收藏，候选队列优先续读。未解决的依赖阻止下游排入路线。仅显式 --save 使用学习记录的原子新建和回读校验，写入 Learning/Routes，保留旧快照。详见[用户指南](../../references/synthesis.md)。
 
 ## 5. 检索、关联与可选集成
 
 **低成本读取路径**：先按来源、标签、概念及全文查询返回标题、命中片段和位置，再读相关章节。需要核对原话才按时间窗口取转写或截图。跨视频回答保留每项结论的来源，标明观点差异和 AI 补充。
 
-[library.py](scripts/library.py) 提供[库级操作](references/library.md)。[library_index.py](scripts/library_index.py) 仅扫描配置的公开笔记子目录。SQLite 保存来源、笔记、章节、显式概念、笔记别名与文件指纹，按领域和概念共同生成关联视图。无稳定 ID 的笔记使用来源和文件摘要生成临时 ID，不自动写回。每次更新扫描源文件，未变条目跳过章节提取。写者用独立文件锁串行化，增量更新在现有索引的临时副本上进行，完整重建从空库开始。检查外键、完整性与条数后原子替换。查询只读上次快照。发布后更新失败保留成品和待重建标记，队列独立核验原目标。
+[library.py](../../scripts/library.py) 提供[库级操作](../../references/library.md)。[library_index.py](../../scripts/library_index.py) 仅扫描配置的公开笔记子目录。SQLite 保存来源、笔记、章节、显式概念、笔记别名与文件指纹，按领域和概念共同生成关联视图。无稳定 ID 的笔记使用来源和文件摘要生成临时 ID，不自动写回。每次更新扫描源文件，未变条目跳过章节提取。写者用独立文件锁串行化，增量更新在现有索引的临时副本上进行，完整重建从空库开始。检查外键、完整性与条数后原子替换。查询只读上次快照。发布后更新失败保留成品和待重建标记，队列独立核验原目标。
 
 按变更增量更新，删除索引后可从持久文件重建。先检测 FTS5 和中文检索能力，缺少合适分词时使用本地字符串匹配。用未命中查询评估是否值得增加语义检索。
 
-**通用导航。** [relations.py](scripts/relations.py) 读取用户维护的关系文件。显式笔记规则按稳定 ID 覆盖相应的文件头分类，独立于单篇发布和私人学习记录。未配置时只提供同领域同名候选，不创建概念页。配置后按领域精确匹配规范名和确认别名。SQLite 结构版本 2 在 notes.taxonomy 中保存分类、原称、规范名与别名，关联视图以领域及规范名为键。增量更新比较原有指纹及分类结果。版本 1 可预览，首次 index 通过临时库升级。
+**通用导航。** [relations.py](../../scripts/relations.py) 读取用户维护的关系文件。显式笔记规则按稳定 ID 覆盖相应的文件头分类，独立于单篇发布和私人学习记录。未配置时只提供同领域同名候选，不创建概念页。配置后按领域精确匹配规范名和确认别名。SQLite 结构版本 2 在 notes.taxonomy 中保存分类、原称、规范名与别名，关联视图以领域及规范名为键。增量更新比较原有指纹及分类结果。版本 1 可预览，首次 index 通过临时库升级。
 
-[navigation.py](scripts/navigation.py) 检查索引新鲜度后生成独立页面。知识导航、领域、专题、概念和单篇导航均用相对 Markdown 链接。概念页列出原称及每份稿件的入口，单篇导航链接回概念。路径和内容摘要放入隐藏标记，预检冲突后逐页原子写入，先新增、再更新、最后移除未修改的失效页。写入中断可重跑，不提供整批事务。详见[指南](references/library.md#通用-markdown-导航)。
+[navigation.py](../../scripts/navigation.py) 检查索引新鲜度后生成独立页面。知识导航、领域、专题、概念和单篇导航均用相对 Markdown 链接。概念页列出原称及每份稿件的入口，单篇导航链接回概念。路径和内容摘要放入隐藏标记，预检冲突后逐页原子写入，先新增、再更新、最后移除未修改的失效页。写入中断可重跑，不提供整批事务。详见[指南](../../references/library.md#通用-markdown-导航)。
 
 **Obsidian 适配**默认关闭。启用后按用户确认的目录映射生成指向领域、专题、概念和来源笔记的内部链接。仅写标签或概念字符串不足以建立笔记间的边。复用规范名称与别名，同名异义先区分领域，低价值候选不自动创建空页。术语纠错表不直接作为概念合并规则。
 
-`3b` 由 [library.py](scripts/library.py) 的 obsidian 子命令调用[适配器](scripts/obsidian.py)。从同一次导航渲染取得正文路径，复核指纹，按原相对路径单向复制公开稿和引用的 JPG。预览摘要绑定源库、目标、操作、差异与清单，应用前重算。逐文件复查后原子安装，最终写入路径和 SHA-256 清单。过期副本留存，detach 只移除清单。详见[操作与限制](references/obsidian.md)。
+`3b` 由 [library.py](../../scripts/library.py) 的 obsidian 子命令调用[适配器](../../scripts/obsidian.py)。从同一次导航渲染取得正文路径，复核指纹，按原相对路径单向复制公开稿和引用的 JPG。预览摘要绑定源库、目标、操作、差异与清单，应用前重算。逐文件复查后原子安装，最终写入路径和 SHA-256 清单。过期副本留存，detach 只移除清单。详见[操作与限制](../../references/obsidian.md)。
 
 原生关系图按路径配色，通过引用自然形成节点大小。局部图用于探索一至两跳关联。需要框选分组、固定布局或学习顺序时再导出专题 Canvas，避免覆盖用户手动布局。指南、模板、示例 Vault 独立存放，核心流程不加载它们，也不改写已有 Vault 的全局设置。
 

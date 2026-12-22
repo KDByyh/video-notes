@@ -1,6 +1,6 @@
 # B4.3 · Excel 教程四点复查
 
-2026-12-17 · [原教程](https://www.bilibili.com/video/BV1LhjozjEqS/) 第 1 P · [试读要求](B4-PLAN.md) · [预检与补图](references/quality.md)
+2026-12-17 · [原教程](https://www.bilibili.com/video/BV1LhjozjEqS/) 第 1 P · [试读要求](B4-PLAN.md) · [预检与补图](../../references/quality.md)
 
 **未证实截图有实质改善。** 两档各有一项能完整辨读。其余三项都有可见信息，但不足以核对整步。独立读者、软件和练习数据未参与，操作复现四项均未测。保留原笔记，暂停其他优化。
 

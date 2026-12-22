@@ -39,3 +39,6 @@ transcript.*.json
 .eval/
 retry-*.json
 transcript*.jsonl
+
+# Obsidian 本地工作区设置
+.obsidian/

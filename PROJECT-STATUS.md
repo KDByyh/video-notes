@@ -2,13 +2,15 @@
 
 更新于 2026-12-22 · **4.0.0rc4.dev0 知识卡片开发版，未正式发布** · Linux 试用安装仍为 RC3，冻结基线 `3f4f9a2`
 
-**下一项**　用户指定下一批视频后，继续使用独立 RC3 制作笔记，按[卡片导出说明](references/obsidian.md#按知识点阅读开发版)使用开发版导出。验证真实增量合并、分歧保留和手改保护，补验 Obsidian 界面。保留冻结包、试用反馈及[已知限制](RC3-LIMITS.md)。不自行选片或发布，浏览器保持关闭。
+**下一项**　用户指定下一批视频后，继续使用独立 RC3 制作笔记，按[卡片导出说明](references/obsidian.md#按知识点阅读开发版)使用开发版导出。验证真实增量合并、分歧保留和手改保护，补验 Obsidian 界面。保留冻结包、试用反馈及[已知限制](docs/releases/RC3-LIMITS.md)。不自行选片或发布，浏览器保持关闭。
+
+文档入口见 [使用与开发索引](docs/README.md)。
 
 ## 新对话直接发送
 
-> 接手 video-notes v4.0。先读仓库 AGENTS.md、PROJECT-STATUS.md、DECISIONS.md 和 V4-PLAN.md。核对 Git 与现有实现，按最新任务和本页下一项推进，暂缓项不自动重启。保持九次读图与默认选帧，暂停 B6.3 实验。每批更新进度、验收证据与 CHANGELOG。未测明确标记，遇阻继续独立工作，不改旧实验原件。
+> 接手 video-notes v4.0。先读仓库 AGENTS.md、PROJECT-STATUS.md、docs/design/DECISIONS.md 和 docs/design/V4-PLAN.md。核对 Git 与现有实现，按最新任务和本页下一项推进，暂缓项不自动重启。保持九次读图与默认选帧，暂停 B6.3 实验。每批更新进度、验收证据与 CHANGELOG。未测明确标记，遇阻继续独立工作，不改旧实验原件。
 
-1. 共享工作区下先进入 `video-notes/`。读[仓库规则](AGENTS.md)、[长期决策](DECISIONS.md)、[当前主计划](V4-PLAN.md)。背景按需读 [PRD](PRD.md) 与 [ARCHITECTURE](ARCHITECTURE.md)。用户最新指令优先。开发会话不需要加载全部媒体、原稿或历史计划。
+1. 共享工作区下先进入 `video-notes/`。读[仓库规则](AGENTS.md)、[长期决策](docs/design/DECISIONS.md)、[当前主计划](docs/design/V4-PLAN.md)。背景按需读 [PRD](docs/design/PRD.md) 与 [ARCHITECTURE](docs/design/ARCHITECTURE.md)。用户最新指令优先。开发会话不需要加载全部媒体、原稿或历史计划。
 2. 运行 `git status -sb`、`git log -5 --oneline`，检查未提交文件和当前进度。若实际代码已领先，复验后更新本页，不重复开发。先执行当前工作包的专项测试，再按 AGENTS 全量回归。
 3. 5a 已完成[短入口](SKILL.md)与[运行引用测试](tests/test_entrypoint.py)。5b 测试已改为从 ZIP 安装，后续沿用。保留 1c 内容核对、默认选帧、九读与 B6.3 冻结状态。
 
@@ -27,17 +29,18 @@
 | V4.4 / 4a | 已完成 | 按篇候选、单章分页与私有证据核对，见最近记录 |
 | V4.4 / 4b | 已完成 | 跨片比较、收藏路线与显式保存，见最近记录 |
 | V4.5 / 5a | 已完成 | 短入口、运行引用、跨工作区与隔离试用，见最近记录 |
-| V4.5 / 5b | RC3 已冻结，Linux 试用中，实机与真人暂缓 | [试用](RC3-TRIAL.md) · [安全整改](V4.5-SECURITY.md) · [审计与交付](V4.5-CLOSE.md) · [跨平台与试读准备](V4.5-READY.md) · [环境补验](V4.5-ENV.md) · [RC1 实片、成本和范围](V4.5-RC1.md) · [隔离迁移](V4.5-ACCEPTANCE.md) |
+| V4.5 / 5b | RC3 已冻结，Linux 试用中，实机与真人暂缓 | [试用](docs/releases/RC3-TRIAL.md) · [安全整改](docs/releases/V4.5-SECURITY.md) · [审计与交付](docs/releases/V4.5-CLOSE.md) · [跨平台与试读准备](docs/releases/V4.5-READY.md) · [环境补验](docs/releases/V4.5-ENV.md) · [RC1 实片、成本和范围](docs/releases/V4.5-RC1.md) · [隔离迁移](docs/releases/V4.5-ACCEPTANCE.md) |
+| 开源文档整理 | 已完成 | [首页](README.md)与[分类索引](docs/README.md)，示例检索与回归见最近记录 |
 
 ## 已冻结的工作与风险
 
-- [B6.3 §11](B6.3-RESULT-FRAMES.md) 首片已完成，两组图证各 4/5、图文完整均 0/5。逐图记录缺失、空格路径、候选时间偏差和正文漏项进入 V4.1。原型保持实验状态，备用片继续封存。旧文档的第二片或单因素盲测建议已被本页取代。
+- [B6.3 §11](docs/research/B6.3-RESULT-FRAMES.md) 首片已完成，两组图证各 4/5、图文完整均 0/5。逐图记录缺失、空格路径、候选时间偏差和正文漏项进入 V4.1。原型保持实验状态，备用片继续封存。旧文档的第二片或单因素盲测建议已被本页取代。
 - Excel 第三版保留作呈现参照。真人试读、Excel 实操、跨平台和学习收益均不能按已通过处理。知识库建设不再等待研究验收。未实施的计划接口不能作为现有命令写入用户指引。
 
 ### 环境与材料
 
 - 此机器仓库为 `/run/media/evan-yue/Data/exploitation/skill-video-notes/video-notes`。命令均从仓库根目录运行。资料在相邻 `../视频总结/`，普通 Git 克隆不会包含。新机器缺少资料时仍可运行合成测试。
-- 已核对 Linux、Python 3.14.4、Pillow 12.1.1、FFmpeg/ffprobe 8.0.1。用 `python3 scripts/downloader.py` 实测选中项目 `.venv/bin/yt-dlp` 2026.10.26。PATH 的 2026.03.17 与项目不符。系统 Python 与项目虚拟环境未发现 faster-whisper，项目虚拟环境也缺 PyAV。独立临时环境已验证 CPU 和 CUDA tiny，版本见[环境补验](V4.5-ENV.md)。合成测试不依赖 ASR。需要新转写时按 [依赖](requirements.txt) 配置兼容环境并记录实际版本。
+- 已核对 Linux、Python 3.14.4、Pillow 12.1.1、FFmpeg/ffprobe 8.0.1。用 `python3 scripts/downloader.py` 实测选中项目 `.venv/bin/yt-dlp` 2026.10.26。PATH 的 2026.03.17 与项目不符。系统 Python 与项目虚拟环境未发现 faster-whisper，项目虚拟环境也缺 PyAV。独立临时环境已验证 CPU 和 CUDA tiny，版本见[环境补验](docs/releases/V4.5-ENV.md)。合成测试不依赖 ASR。需要新转写时按 [依赖](requirements.txt) 配置兼容环境并记录实际版本。
 - 首片原件在 ../视频总结/B6.3-结果帧/OpenRefine-books/01/shared/source.webm。首片 CPU 转写使用独立临时环境，版本见实施记录 §10。不得把历史下载记录视为当前文件或新授权。不要要求用户提供账号密码。缺原片时不把截图序列冒充连续解码测试。
 - 本地提交与远端可能不同。交接时用 `git status -sb` 和 `git log --oneline @{u}..HEAD` 核对。自动审批曾因未明确授权外部仓库 main 写入而拒绝推送。保留本地提交，获准后再同步，勿绕过审批。
 
@@ -53,23 +56,29 @@
 
 ## 每次交接如何更新
 
-完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
+完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](docs/design/DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
 
-**最近记录（2026-12-22 · 首批试用与知识卡片）**　三篇实际笔记经用户确认后进入独立阅读库。平铺三篇原文副本，分离五张图，33 张卡片、三张领域概览和一条七步路线。确认七对卡片双向链接，42 个 Markdown 页面均可从使用说明到达，216 个本地链接通过，导出复查无差异。证据在试用工作区 .check-cards.py、源库 .video-notes/cards.json 与阅读库 .video-notes-export.json，均仅本地保存。内容由助手编写，导出器不推断关系。专项见 tests/test_cards.py，首次全量仅旧包清单数量不匹配，核对开发版 70 个运行文件并更新摘要后全量 194 项通过，SELFTEST PASS。未发布新包，未实测本次 GUI。
+### 开源文档整理
+
+**2026-12-22**　根目录保留用户与交接入口。设计、验收和历史实验共 26 份文档分目录归档。按 README 从临时库检索 A17，返回 check 和 join 各一章。核对仓内 Markdown 相对链接与标题锚点，排除行内和围栏代码示例。按 AGENTS 执行语法检查、全量 194 项（含 90 秒合成片）及 SELFTEST 5/5，均通过，无跳过。未重测在线下载、转写、GUI 与跨平台。下一项仍为用户选片后的增量验证。未发布，未推送。
+
+### 首批试用与知识卡片
+
+**2026-12-22**　三篇实际笔记经用户确认后进入独立阅读库。平铺三篇原文副本，分离五张图，33 张卡片、三张领域概览和一条七步路线。确认七对卡片双向链接，42 个 Markdown 页面均可从使用说明到达，216 个本地链接通过，导出复查无差异。证据在试用工作区 .check-cards.py、源库 .video-notes/cards.json 与阅读库 .video-notes-export.json，均仅本地保存。内容由助手编写，导出器不推断关系。专项见 tests/test_cards.py，首次全量仅旧包清单数量不匹配，核对开发版 70 个运行文件并更新摘要后全量 194 项通过，SELFTEST PASS。未发布新包，未实测本次 GUI。
 
 **历史记录（2026-12-20 · RC3 冻结与本地试用）** 本地标签 `trial-linux-4.0.0rc3` 指向 `3f4f9a2`。试用根 `../视频总结/V4.5-验收/RC3-Linux试用/`，skill 为独立安装，工作区、queue 和反馈目录在首次实际试用前为空。演练/freeze.json 记录原包核验，演练/run.log 记录安装自检、隔离队列一条待办、示例库两篇检索和收藏回读。演练/regression.log 全量 191 项通过（66.712 秒，无跳过），仓库 SELFTEST PASS。仅示例演练，实际任务与反馈均为零。未推送标签或提交。
 
-**历史记录（2026-12-20 · 5b RC3 最终复审）** [交付与复验步骤](V4.5-SECURITY.md)。最终目录 `../视频总结/V4.5-验收/5b-rc3-final/交付/`。原包字节不变，更新限制说明及校验清单。RC1、RC2 各自升级到 RC3 再回退通过。安全专项 10 项、全量 191 项、两处自检通过。旧令牌不自动轮换，回退后旧服务保持关闭。未推送，待同步范围由 `git log --oneline @{u}..HEAD` 确认。
+**历史记录（2026-12-20 · 5b RC3 最终复审）** [交付与复验步骤](docs/releases/V4.5-SECURITY.md)。最终目录 `../视频总结/V4.5-验收/5b-rc3-final/交付/`。原包字节不变，更新限制说明及校验清单。RC1、RC2 各自升级到 RC3 再回退通过。安全专项 10 项、全量 191 项、两处自检通过。旧令牌不自动轮换，回退后旧服务保持关闭。未推送，待同步范围由 `git log --oneline @{u}..HEAD` 确认。
 
-**历史记录（2026-12-20 · 5b RC3 安全整改）** [验收报告](V4.5-SECURITY.md)。交付目录 `../视频总结/V4.5-验收/5b-security/交付/`。健康接口仅返回存活，来源严格匹配，Windows 启动器改前台。189 项、独立自检和 Linux 回环验证通过。升级需单独停止旧进程，旧 RC2 保留作历史核对。待推范围以 `git log --oneline @{u}..HEAD` 为准。
+**历史记录（2026-12-20 · 5b RC3 安全整改）** [验收报告](docs/releases/V4.5-SECURITY.md)。交付目录 `../视频总结/V4.5-验收/5b-security/交付/`。健康接口仅返回存活，来源严格匹配，Windows 启动器改前台。189 项、独立自检和 Linux 回环验证通过。升级需单独停止旧进程，旧 RC2 保留作历史核对。待推范围以 `git log --oneline @{u}..HEAD` 为准。
 
-**历史记录（2026-12-20 · 5b RC2 收尾）** [审计报告](V4.5-CLOSE.md)。交付目录 `../视频总结/V4.5-验收/5b-close/交付/`，只含 RC2 原包、限制说明和 SHA256SUMS。原包五成员与源码重建一致。最小依赖、30 选 3、三篇实片复核和全量 181 项、SELFTEST 通过。外部写入未授权，保留本地提交。
+**历史记录（2026-12-20 · 5b RC2 收尾）** [审计报告](docs/releases/V4.5-CLOSE.md)。交付目录 `../视频总结/V4.5-验收/5b-close/交付/`，只含 RC2 原包、限制说明和 SHA256SUMS。原包五成员与源码重建一致。最小依赖、30 选 3、三篇实片复核和全量 181 项、SELFTEST 通过。外部写入未授权，保留本地提交。
 
-**历史记录（2026-12-20 · 5b RC2 剩余验收）** [报告](V4.5-READY.md)及[复验单](RC2-PLATFORM.md)。证据根 `../视频总结/V4.5-验收/5b-ready/`。Linux 两个 Python 版本，tmpfs、ntfs3 共三次通过。全量 176 项和 SELFTEST PASS。试读分阶段备妥，七份工作簿只读核对通过。Windows、macOS、桌面 Excel 与真人均未测。RC2 原包不变。
+**历史记录（2026-12-20 · 5b RC2 剩余验收）** [报告](docs/releases/V4.5-READY.md)及[复验单](docs/releases/RC2-PLATFORM.md)。证据根 `../视频总结/V4.5-验收/5b-ready/`。Linux 两个 Python 版本，tmpfs、ntfs3 共三次通过。全量 176 项和 SELFTEST PASS。试读分阶段备妥，七份工作簿只读核对通过。Windows、macOS、桌面 Excel 与真人均未测。RC2 原包不变。
 
-**历史记录（2026-12-20 · 5b 环境补验）** [RC2 报告](V4.5-ENV.md)。证据与独立包在 `../视频总结/V4.5-验收/5b-env/`。两版 Codex 和 DSH 技能发现通过。RC1 在 Obsidian 1.15.1 两库验证图谱与跳转。修正 Linux CUDA 成功却预告 CPU 的日志后，RC2 显式和自动选卡、无卡回退均通过。全量 175 项及独立包 SELFTEST PASS。跨平台仅完成归档静态检查。
+**历史记录（2026-12-20 · 5b 环境补验）** [RC2 报告](docs/releases/V4.5-ENV.md)。证据与独立包在 `../视频总结/V4.5-验收/5b-env/`。两版 Codex 和 DSH 技能发现通过。RC1 在 Obsidian 1.15.1 两库验证图谱与跳转。修正 Linux CUDA 成功却预告 CPU 的日志后，RC2 显式和自动选卡、无卡回退均通过。全量 175 项及独立包 SELFTEST PASS。跨平台仅完成归档静态检查。
 
-**历史记录（2026-12-20 · 5b 发布候选补验）** [RC1 报告](V4.5-RC1.md)。证据根 `../视频总结/V4.5-验收/5b-real/`，独立包 video-notes-4.0.0rc1.zip，成品 library/Videos/，长片 long/抽查.md，逐篇 audit.json。Linux 全量 173 项与 SELFTEST PASS。修复 SRT 空时段、音频封面和同秒多帧计数。三篇均通过最终包来源、成品、索引与重试核对。公网使用官方直链，未泛化到任意平台。当前本地提交待同步，以 `git log --oneline @{u}..HEAD` 为准。
+**历史记录（2026-12-20 · 5b 发布候选补验）** [RC1 报告](docs/releases/V4.5-RC1.md)。证据根 `../视频总结/V4.5-验收/5b-real/`，独立包 video-notes-4.0.0rc1.zip，成品 library/Videos/，长片 long/抽查.md，逐篇 audit.json。Linux 全量 173 项与 SELFTEST PASS。修复 SRT 空时段、音频封面和同秒多帧计数。三篇均通过最终包来源、成品、索引与重试核对。公网使用官方直链，未泛化到任意平台。当前本地提交待同步，以 `git log --oneline @{u}..HEAD` 为准。
 
 **历史记录（2026-12-20 · V4.5 / 5b）** [安装器](package.py) 和 [安装说明](INSTALL.md) 已完成。证据 `../视频总结/V4.5-验收/5b-1220/`，交付包 video-notes-4.0.0.dev5.zip。全量 170 项和 SELFTEST PASS，最小环境复验通过。30 选 3、迁移、回退和解除管理已验。真实首片 90 秒本地抽帧和独立临时环境 CPU tiny 转写通过，公网、CUDA、跨平台、GUI、真人及其他缺口见报告。未获远端推送授权，待推范围以 `git log --oneline @{u}..HEAD` 为准。
 
@@ -112,7 +121,7 @@
 - 证据目录 `../视频总结/V4.2-验收/2b-gXwg0xMA/` 含 regression.log 和两份同名不同 P 合成旧稿副本。SQLite 3.46.1 的中文 trigram 探测通过。删除索引并移动整库后重建，before-search.json 与 search.json 一致，checks.json 中两篇正文及两个来源文件的 SHA-256 不变。强制回退与模拟缺 FTS5 通过。
 - 仅扫描指定公开目录，查询取最近一次成功索引。临时 ID 随原文变化。目录改名后的已确认映射恢复要求有独立来源证据及唯一匹配。未测真实用户库、大规模性能、实际缺 FTS5 的系统、跨平台、在线下载、ASR 和真人试读。未改选帧、九读或实验原件。远端 main 未获授权，本地提交待同步。
 
-**上批记录（2026-12-19 · V4.2 / 2a）** [单篇接口](README.md#来源标识与旧稿预览)已接入暂存发布与两种修订。PyYAML 6.0.3 实测。metadata / publish / material / queue 分别通过 8 / 9 / 4 / 6 项，AGENTS 语法检查、全量 73 项（含 90 秒合成片）和 SELFTEST 5/5 通过，无跳过。
+**上批记录（2026-12-19 · V4.2 / 2a）** [单篇接口](docs/cli.md#来源标识与旧稿预览)已接入暂存发布与两种修订。PyYAML 6.0.3 实测。metadata / publish / material / queue 分别通过 8 / 9 / 4 / 6 项，AGENTS 语法检查、全量 73 项（含 90 秒合成片）和 SELFTEST 5/5 通过，无跳过。
 
 - 本地证据在 `../视频总结/V4.2-验收/2a-fW0owqzK/`。regression.log 为最终回归。合成旧稿 preview.json 为 pending，confirmed.json 与 moved.json 一致，before/after.sha256 中原稿摘要一致。首次失败与复验见 [CHANGELOG](CHANGELOG.md)。
 - 映射按库内相对路径和原文摘要核对，单篇改名仍需复核。未测在线下载、ASR、跨平台、真实旧库迁移与独立试读。未调整模型、选帧、九读或 B6.3。远端 main 未获授权，本地提交待同步。
