@@ -6,6 +6,7 @@
 
 | 想做的事 | 从这里开始 |
 | --- | --- |
+| 首次使用 | [免安装图文示例](../examples/illustrated/README.md) · [源码安装](cli.md#从源码安装) · [临时检索](cli.md#在临时库检索-nat) |
 | 让智能体制作第一篇 | [技能入口](../SKILL.md) → [素材准备和发布](../references/production.md) → [画质核对](../references/quality.md) |
 | 选择正文和图片 | [写作模板](../references/summary-template.md) · [抽帧预设](../references/presets.md) · [字幕与转写](../references/speech.md) |
 | 分批处理收藏的视频 | [投递、认领和恢复](../references/queue.md) |

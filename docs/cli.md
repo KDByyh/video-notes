@@ -2,6 +2,42 @@
 
 从仓库根目录执行。使用已安装的技能时请按 [SKILL.md](../SKILL.md) 设置路径。
 
+## 从源码安装
+
+Linux 首次安装时在可信克隆中选择 `bash setup.sh codex` 或 `bash setup.sh dsh`。脚本使用 [runtime.sh](../scripts/runtime.sh) 选择 Python 3.10+，需要 Bash 4.3+、venv、ffmpeg 和 ffprobe。默认通过 pip 安装 Pillow 和 PyYAML。离线安装、升级与回退见 [INSTALL.md](../INSTALL.md)。
+
+| 项目 | 默认位置 | 路径设置 |
+| --- | --- | --- |
+| Codex 技能 | `~/.codex/skills/video-notes` | CODEX_HOME |
+| DSH 技能 | `~/.dsh/skills/video-notes` | DSH_HOME |
+| 独立环境和本次构建的 ZIP | `~/.local/share/video-notes/env-XXXXXXXX/` | XDG_DATA_HOME |
+
+安装器不修改 shell 配置。请保存输出的 SKILL 和 PYTHON 两行，以便在新的 Bash 会话中执行。宿主会话要使用输出的绝对路径。自检验证核心脚本和隔离队列，不含在线下载、转写、模型或宿主调用测试。
+
+目标已存在时先停下核对，勿直接合并。安装中断后，本次环境可能保留在「独立环境」打印的目录中。卸载时先停止任务，备份手改内容，将对应技能移出宿主扫描目录。确认没有其他任务使用该解释器后，仅清理本次独立环境。保留笔记、队列及其他环境。
+
+## 在临时库检索 NAT
+
+在新目录开始。已有克隆时直接进入仓库根目录，跳过前两行。在 Linux 上准备 Git、Python 3.10+ 和 venv。以下示例只用核心依赖，在临时目录建库，无需视频、模型、GPU 或 Obsidian。
+
+```bash
+git clone https://github.com/KDByyh/video-notes.git
+cd video-notes
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements-core.txt
+
+LIB="$(mktemp -d)/library"
+python3 scripts/library.py --library "$LIB" init
+for title in 计算机网络速通 公网访问与内网穿透; do
+  cp "examples/home-network/$title.md" "$LIB/Videos/$title-视频总结.md"
+done
+python3 scripts/library.py --library "$LIB" index
+python3 scripts/library.py --library "$LIB" search NAT --per-note
+```
+
+搜索结果应同时命中《计算机网络速通》和《公网访问与内网穿透》。上面的命令只复制两篇笔记用于检索。要沿着卡片链接阅读，请打开完整的 [示例目录](../examples/home-network/开始阅读.md)。
+
 ## 从源码构建离线包
 
 解压外层 ZIP 后按 [安装说明](../INSTALL.md) 校验并安装。

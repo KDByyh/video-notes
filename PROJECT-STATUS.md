@@ -4,7 +4,7 @@
 
 **下一项**　用户指定下一批视频后，继续使用独立 RC3 制作笔记，按[卡片导出说明](references/obsidian.md#按知识点阅读开发版)使用开发版导出。验证真实增量合并、分歧保留和手改保护，补验 Obsidian 界面。保留冻结包、试用反馈及[已知限制](docs/releases/RC3-LIMITS.md)。不自行选片或发布，浏览器保持关闭。
 
-首页已采用[家庭网络示例](examples/home-network/开始阅读.md)。文档入口见 [使用与开发索引](docs/README.md)。
+Linux 首次安装可用 [setup.sh](setup.sh)。首页已采用[家庭网络示例](examples/home-network/开始阅读.md)。文档入口见 [使用与开发索引](docs/README.md)。
 
 ## 新对话直接发送
 
@@ -30,6 +30,7 @@
 | V4.4 / 4b | 已完成 | 跨片比较、收藏路线与显式保存，见最近记录 |
 | V4.5 / 5a | 已完成 | 短入口、运行引用、跨工作区与隔离试用，见最近记录 |
 | V4.5 / 5b | RC3 已冻结，Linux 试用中，实机与真人暂缓 | [试用](docs/releases/RC3-TRIAL.md) · [安全整改](docs/releases/V4.5-SECURITY.md) · [审计与交付](docs/releases/V4.5-CLOSE.md) · [跨平台与试读准备](docs/releases/V4.5-READY.md) · [环境补验](docs/releases/V4.5-ENV.md) · [RC1 实片、成本和范围](docs/releases/V4.5-RC1.md) · [隔离迁移](docs/releases/V4.5-ACCEPTANCE.md) |
+| 开源上手体验 | 已完成 | [双语入口](README.en.md)、源码安装、自制图文示例及脱敏演示，见最近记录 |
 | 真实案例展示 | 已完成 | README 家庭网络案例、示例 ZIP 和两张 Obsidian 截图 |
 | 开源文档整理 | 已完成 | [首页](README.md)与[分类索引](docs/README.md)，示例检索与回归见最近记录 |
 
@@ -58,6 +59,12 @@
 ## 每次交接如何更新
 
 完成一项、发现阻塞或切换方向时，在同一批修改内更新日期、进度表、首个未完成项和下方最近记录。用已存在的提交或文件路径定位证据，不预填即将创建的提交号。长期规则发生变化才更新 [DECISIONS.md](docs/design/DECISIONS.md)，历史变动追加到 CHANGELOG。保留原始失败记录。
+
+### 开源上手体验
+
+**2026-12-22**　新增 Linux 源码安装与 [保护测试](tests/test_setup.py)。分别用临时 CODEX_HOME（含空格）、DSH_HOME 和 XDG_DATA_HOME 试装，Pillow 13.0.0、PyYAML 6.0.5，自检与 package.py verify 通过。重复安装拒绝，旧目标可校验。脚本仅在源码克隆使用，未改运行包。GitHub 简介和 9 个 Topics 已更新。
+
+试用阅读库 5 篇、41 张卡、3 个领域、16 步路线。仅以 52 个标题与内部链接重建隔离图谱，截图见 docs/images/library-graph.png。演示 GIF 由公开示例的三个阅读页面组成。图文例用自制 12 秒短片，核对第 6 秒与原始 SVG。无第三方视频画面。中文、英文入口共用示例，临时库搜索 NAT 命中两篇。语法、196 项测试（含 90 秒合成片）、自检 5/5 均通过。未测新会话自动调用、转写、在线取材、跨平台与学习收益。下一项仍为指定视频增量验证。
 
 ### 家庭网络示例
 

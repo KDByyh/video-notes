@@ -29,7 +29,7 @@
 ```bash
 (
   set -eu
-  for file in scripts/*.sh; do bash -n "$file"; done
+  for file in setup.sh scripts/*.sh; do bash -n "$file"; done
   python3 -m py_compile scripts/*.py webhook/*.py tests/*.py
   python3 -m unittest discover -s tests
   PYTHON="$(command -v python3)" bash scripts/selftest.sh
