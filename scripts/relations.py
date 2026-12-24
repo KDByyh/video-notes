@@ -79,3 +79,17 @@ class Rules:
         # Without a catalog keep the 2b same-name candidates within one domain.
         return dict(domain=domain, topics=topics, matches=matched, unconfirmed=unknown,
                     catalog=self.enabled)
+
+
+def source_aliases(config, sources):
+    """One approved alternate source points directly to a published primary."""
+    aliases = config.get('source_aliases', {})
+    if not isinstance(aliases, dict):
+        raise ValueError('source_aliases 应为对象')
+    for sid, item in aliases.items():
+        if (not re.fullmatch(metadata.KEY, sid) or sid in sources
+                or not isinstance(item, dict) or set(item) != {'primary', 'reason'}
+                or not isinstance(item['primary'], str) or item['primary'] not in sources):
+            raise ValueError(f'来源别名冲突或主来源缺失 {sid}')
+        name(item['reason'])
+    return aliases

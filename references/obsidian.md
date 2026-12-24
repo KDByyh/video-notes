@@ -127,3 +127,29 @@ gaps 中 key 为空表示新概念，有键就复用原卡。missing 列出需�
 检查 additions、created、updated、preserved 和 conflicts，核准后将 --dry-run 换为 --apply 加本次 token。源库只合并 cards.json，阅读库只写变化文件。再次预览确认零新增、零更新。
 
 增量模式保留无需更新的手改页。需更新时，仅在原生成正文逐字节不变时原样接回末尾批注。正文改动与更新重叠、受管文件丢失或旧 Markdown 页将退出管理时整批停止，先核对差异。普通全量导出仍严格检查手改。写入报错会尝试回滚，断电或进程中止后需核对备份。
+
+### 批次预检与候选证据
+
+RC3 制作完毕后，先在已有索引最新的库上只读检查。INCOMING 是库外成稿目录，直接子目录每篇一份完整发布，EVIDENCE 是独立的逐篇 JSON 目录。首轮可省略 --evidence、--manifest。缺少明确清单时无法发现被遗漏的合集分集。
+
+```bash
+"$PY" "$S/library.py" --library "$LIB" --json batch-review --incoming "$INCOMING" --manifest "$LIST" --evidence "$EVIDENCE"
+```
+
+LIST 的 version 为 1，expected 列全预期来源键，包括跳过的分集。可选 source_aliases 形如 `{"bilibili:BV1234567890:p7":{"primary":"bilibili:BV1234567891:p1","reason":"人工比对后判断为同一内容"}}`。映射只提案，不能串联，也不替换已有来源。先查发布摘要、重复来源、缺集、同名和非法标题。存在文件或清单冲突时先修复再汇总证据。suggested_titles 可核准后作为增量 titles。matrix_body_lines 按去掉文件头的正文行号定位，卡片视图仅为简单标量矩阵加行内代码保护，保留原文和普通双链。
+
+单篇交接示例。note_id、source_id 和领域、原词与成稿一致。正文未列出的概念先放在人工审核表。时间是累计分钟，区间末端可省。按需填写证据位置、候选键、关系、dispute 或暂缓理由 defer。一次提交可含多段证据。
+
+```json
+{"version":1,"note_id":"b","source_id":"bilibili:BV1234567890:p2","items":[
+  {"domain":"表格","term":"唯一键","key":"key",
+   "evidence":[{"time":"01:23","end":"01:40","type":"实例","point":"分店和订单号组合后再检查重复。","location":"正文第 3 段"}],
+   "relations":[{"type":"应用","target":"数据连接","reason":"匹配前先核对标识是否唯一。"}]}
+]}
+```
+
+证据类型为定义、预告、直觉、推导、实例、应用、条件或分歧。关系类型为同义、上下位、前置、组成、应用、推导、对比或关联。按领域和已确认别名归并。查看 groups 的 sources、missing_evidence、key_conflict、relations 和 disputes。候选同义词不参与自动合并。仅 OK 表示命令执行成功，缺交接、未确认原词和缺证据仍须复核。--cards-gaps 中 counts 单列未确认概念和已确认缺口。
+
+按需给同一命令追加 --selection 选取文件，输出 proposed_concepts 和 proposed_patch 草稿，不写库。选取示例为 `{"version":1,"cards":{"key":{"domain":"表格","name":"唯一键","pick":{"b":0}}}}`。pick 指向该组每篇证据数组的下标，从 0 起。新卡还需 area、topic、summary，已有卡沿用键和定义。可选 links 须单独确认。草稿不自动采纳关系、分歧或同义词。
+
+先在人审后的隔离副本导入、追加概念规则并更新索引。核准后可把来源提案作为 source_aliases 加入卡片补丁，后续开发版 find-source 会匹配主来源。可追加 domain_home 为 true，在阅读库首页按领域列视频并保留原介绍和路线。重新预览、检查冲突、验证重复应用。勿把局部规则数组覆盖到 relations.json。正式库需另获授权并备份。批次报告含笔记摘录，只留在本地。

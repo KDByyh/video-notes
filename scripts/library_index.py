@@ -367,6 +367,18 @@ class Library:
                     sql += selection
             elif op == 'find-source':
                 sid = resolve(value, local=True)
+                matched_alias = None
+                config = task.safe(self.state/'cards.json')
+                if config.exists():
+                    data = json.loads(config.read_bytes(), object_pairs_hook=relations.unique)
+                    if not isinstance(data, dict):
+                        raise Conflict('卡片配置无效')
+                    if 'source_aliases' in data:
+                        sources = {r[0] for r in db.execute('SELECT DISTINCT source_id FROM notes')}
+                        aliases = relations.source_aliases(data, sources)
+                        if sid in aliases:
+                            matched_alias = aliases[sid]
+                            sid = matched_alias['primary']
                 sql += 'source_id=? AND ordinal=0'
                 params.append(sid)
             elif op == 'show':
@@ -399,6 +411,8 @@ class Library:
         if not results:
             out['suggestion'] = '核对来源或缩短关键词，确认已更新索引'
         elif op == 'find-source':
+            if matched_alias:
+                out['matched_alias'] = matched_alias
             out['options'] = ['查看已有笔记','继续追问','另建修订']
         return out
 

@@ -11,12 +11,29 @@ import image_paths
 from library_index import Conflict
 import metadata
 from navigation import link, text
-from relations import name
+from relations import name, source_aliases
 
 
 GUIDE = Path('00 使用说明.md')
 HOME = Path('01 知识导航.md')
 ROUTE = Path('学习路线/从这里开始.md')
+
+
+# Only simple scalar matrices, never ordinary wikilinks, fenced code or inline code.
+SCALAR = r'(?:\d+(?:\.\d*)?|\.\d+|[a-zA-Zα-ω])'
+NUMBER = rf'[+−–-]?{SCALAR}(?:[+−–*/-]{SCALAR})*'
+ROW = rf'\[\s*{NUMBER}(?:\s*,\s*{NUMBER})*\s*\]'
+MATRIX = re.compile(rf'(?<![!\\])\[{ROW}(?:\s*,\s*{ROW})+\]')
+INLINE = re.compile(r'(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)')
+
+
+def protect_matrices(line):
+    chunks = []
+    end = 0
+    for match in INLINE.finditer(line):
+        chunks.extend([MATRIX.sub(r'`\g<0>`', line[end:match.start()]), match[0]])
+        end = match.end()
+    return ''.join(chunks) + MATRIX.sub(r'`\g<0>`', line[end:])
 
 
 def label(value):
@@ -35,6 +52,8 @@ def video_body(lib, source, target, public, pages):
     fields, body = metadata.split(public[source].decode())
     lines = body.splitlines(keepends=True)
     for i, visible in enumerate(image_paths.prose(lines)):
+        if visible and MATRIX.search(visible):
+            lines[i] = protect_matrices(lines[i])
         if not image_paths.START.search(visible):
             continue
         # Inline code is masked for detection. Replace from the right so offsets stay valid.
@@ -82,8 +101,9 @@ def gaps(config, docs):
 def merge(config, patch, docs):
     """Only add reviewed data. Old values and ordering are authoritative."""
     if (not isinstance(patch, dict) or type(patch.get('version')) is not int
-            or patch['version'] != 1 or set(patch) - {'version', 'cards', 'titles', 'route'}):
-        raise Conflict('增量文件需要 version 1，可含 cards、titles、route')
+            or patch['version'] != 1 or set(patch) - {
+                'version', 'cards', 'titles', 'route', 'source_aliases', 'domain_home'}):
+        raise Conflict('增量文件需要 version 1，可含 cards、titles、route、source_aliases、domain_home')
     changes = []
 
     def insert(target, key, value, path):
@@ -102,6 +122,13 @@ def merge(config, patch, docs):
             raise Conflict(f'{field} 应为对象')
         return values.items()
 
+    if 'domain_home' in patch:
+        if patch['domain_home'] is not True:
+            raise Conflict('domain_home 仅可启用')
+        insert(config, 'domain_home', True, 'domain_home')
+    for sid, item in entries(patch, 'source_aliases'):
+        insert(config.setdefault('source_aliases', {}), sid, item, 'source_aliases/'+sid)
+    source_aliases(config, {doc['source_id'] for doc in docs.values()})
     for nid, title in entries(patch, 'titles'):
         if nid not in docs:
             raise Conflict(f'未知视频 {nid}')
@@ -215,6 +242,14 @@ def render(lib, public, docs, config):
         put(target, [body]+(['## 相关知识', ' · '.join(links)] if links else []))
 
     index = ['# '+paragraph(config['title']), paragraph(config['intro'])]
+    domains = defaultdict(list)
+    if config.get('domain_home') is True:
+        for nid, doc in docs.items():
+            domain = json.loads(doc['taxonomy'])['domain'] or '未分类'
+            domains[domain].append(videos[nid])
+        index = ['# 视频知识导航', ' · '.join(
+            f'{paragraph(d)}（{len(domains[d])} 篇）' for d in sorted(domains)),
+            '## '+paragraph(config['title']), paragraph(config['intro'])]
     if route:
         index.append(jump(HOME, ROUTE))
     areas = {}
@@ -231,7 +266,11 @@ def render(lib, public, docs, config):
                 lines.extend('- '+jump(page, paths[k])+'　'+paragraph(cards[k]['summary']) for k in keys)
         put(page, lines)
     index.append('## 按视频找')
-    index.append(' · '.join(jump(HOME, p) for p in sorted(videos.values())))
+    if domains:
+        for domain, items in sorted(domains.items()):
+            index.extend(['### '+paragraph(domain), ' · '.join(jump(HOME, p) for p in sorted(items))])
+    else:
+        index.append(' · '.join(jump(HOME, p) for p in sorted(videos.values())))
     put(HOME, index)
 
     back = defaultdict(list)

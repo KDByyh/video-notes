@@ -1,0 +1,282 @@
+"""Read-only review of published notes and separately supplied evidence."""
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+
+import cards
+import image_paths
+import library_index as index
+import metadata
+import navigation
+import publish
+import relations
+from relations import name
+import task
+
+
+def load(path):
+    raw = navigation.current(task.safe(path))
+    if raw is None:
+        raise ValueError(f'缺少文件 {path.name}')
+    value = json.loads(raw, object_pairs_hook=relations.unique)
+    if not isinstance(value, dict) or type(value.get('version')) is not int or value['version'] != 1:
+        raise ValueError(f'{path.name} 需要 version 1')
+    return value
+
+
+def safe_title(title, used):
+    stem = re.sub(r'[\\/:*?"<>|#\[\]^\x00-\x1f]', ' ', title)
+    stem = ' '.join(stem.split()).strip('. ') or '视频笔记'
+    stem = stem[:64].rstrip(' .')
+    if re.fullmatch(r'(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?', stem):
+        stem = '视频 '+stem
+    result = stem
+    suffix = 2
+    while result.casefold() in used:
+        result = f'{stem} · {suffix}'
+        suffix += 1
+    used.add(result.casefold())
+    return cards.label(result)
+
+
+def published(folder, root, rules):
+    pub = json.loads(navigation.current(task.safe(folder/'publication.json')) or b'{}',
+                     object_pairs_hook=relations.unique)
+    if (not isinstance(pub, dict) or pub.get('original_complete') is not True
+            or not isinstance(pub.get('files'), dict) or not isinstance(pub.get('note'), str)
+            or Path(pub['note']).name != pub['note'] or pub['note'] not in pub['files']):
+        raise ValueError('缺少完整发布记录')
+    if (publish.inventory(folder) != pub['files']
+            or [f for f in pub['files'] if f.endswith('.md')] != [pub['note']]):
+        raise ValueError('交付目录与发布记录不符')
+    path = task.safe(folder/pub['note'])
+    doc = index.document(path, root, {}, {}, rules)
+    if (not doc or doc['provisional'] or not doc['source_id']
+            or pub.get('source_id') != doc['source_id'] or pub.get('note_id') != doc['note_id']):
+        raise ValueError('需要完整来源与稳定笔记标识')
+    fields, body = metadata.split(path.read_text(encoding='utf8'))
+    for line in image_paths.prose(body.splitlines()):
+        for ref in image_paths.references(line, folder):
+            if ref not in pub['files']:
+                raise ValueError(f'图片未登记 {ref}')
+    doc['duration'] = fields.get('duration_seconds')
+    doc['matrices'] = [i for i, line in enumerate(image_paths.prose(body.splitlines()), 1)
+                       for _ in cards.MATRIX.finditer(line)]
+    return doc
+
+
+def stamp(value, duration):
+    if not isinstance(value, str) or not re.fullmatch(r'\d{2,}:[0-5]\d', value):
+        raise ValueError('证据时间需要累计 mm:ss')
+    seconds = int(value[:-3])*60+int(value[-2:])
+    if duration is not None and seconds >= duration:
+        raise ValueError(f'证据时间越界 {value}')
+    return seconds
+
+
+def candidates(folder, notes, rules, catalog):
+    groups = {}
+    for nid, doc in notes.items():
+        tax = json.loads(doc['taxonomy'])
+        for term in doc['concepts']:
+            domain = tax['domain']
+            canonical = rules.lookup.get((domain, term), (term, []))[0]
+            pair = domain, canonical
+            group = groups.setdefault(pair, dict(domain=domain, concept=canonical,
+                existing_key=catalog.get(pair), confirmed=canonical in tax['matches'],
+                sources={}, suggested_keys=[], relations=[], disputes=[]))
+            row = group['sources'].setdefault(nid, dict(terms=[], evidence=[]))
+            row['terms'].append(term)
+    covered = set()
+    if folder is not None:
+        if not folder.is_dir():
+            raise ValueError('请选择仅包含逐篇 JSON 的证据目录')
+        for path in sorted(folder.glob('*.json')):
+            data = load(path)
+            nid = data.get('note_id')
+            if (nid not in notes or nid in covered or data.get('source_id') != notes[nid]['source_id']
+                    or not isinstance(data.get('items'), list)
+                    or set(data) - {'version','note_id','source_id','items'}):
+                raise ValueError(f'交接标识重复、来源不符或字段错误 {path.name}')
+            covered.add(nid)
+            for item in data['items']:
+                if not isinstance(item, dict) or set(item) - {
+                        'domain','term','key','evidence','relations','dispute','defer'}:
+                    raise ValueError(f'候选字段错误 {path.name}')
+                domain, term = name(item['domain']), name(item['term'])
+                pair = domain, rules.lookup.get((domain, term), (term, []))[0]
+                group = groups.get(pair)
+                if not group or term not in group['sources'].get(nid, {}).get('terms', []):
+                    raise ValueError(f'候选与原稿领域或原词不符 {nid} {term}')
+                row = group['sources'][nid]
+                if 'key' in item:
+                    key = name(item['key'])
+                    if key not in group['suggested_keys']:
+                        group['suggested_keys'].append(key)
+                if 'defer' in item:
+                    row.setdefault('deferred', []).append(name(item['defer']))
+                if 'dispute' in item:
+                    group['disputes'].append(dict(note_id=nid, reason=name(item['dispute'])))
+                if not all(isinstance(item.get(f, []), list) for f in ('evidence','relations')):
+                    raise ValueError('evidence 和 relations 需要列表')
+                for ev in item.get('evidence', []):
+                    if (not isinstance(ev, dict) or set(ev) - {'time','end','type','point','location'}
+                            or ev.get('type') not in ('定义','预告','直觉','推导','实例','应用','条件','分歧')):
+                        raise ValueError('证据格式或类别无效')
+                    duration = notes[nid]['duration']
+                    if stamp(ev.get('end', ev['time']), duration) < stamp(ev['time'], duration):
+                        raise ValueError('证据结束早于开始')
+                    name(ev['point'])
+                    if 'location' in ev:
+                        name(ev['location'])
+                    if ev not in row['evidence']:
+                        row['evidence'].append(ev)
+                for edge in item.get('relations', []):
+                    if (not isinstance(edge, dict) or set(edge) != {'type','target','reason'}
+                            or edge['type'] not in ('同义','上下位','前置','组成','应用','推导','对比','关联')
+                            or name(edge['target']) == term):
+                        raise ValueError('关系类型或目标错误')
+                    name(edge['reason'])
+                    proposal = dict(edge, note_id=nid)
+                    if proposal not in group['relations']:
+                        group['relations'].append(proposal)
+    owners = defaultdict(set)
+    for pair, group in groups.items():
+        for key in group['suggested_keys'] + ([catalog[pair]] if pair in catalog else []):
+            owners[key].add(pair)
+    for pair, key in catalog.items():
+        owners[key].add(pair)
+    for pair, group in groups.items():
+        keys = group['suggested_keys']
+        group['key_conflict'] = len(keys)>1 or any(len(owners[key])>1 for key in keys)
+        group['review'] = '已有卡片' if group['existing_key'] else (
+            '已确认缺卡' if group['confirmed'] else '待确认')
+        group['missing_evidence'] = [n for n, row in group['sources'].items() if not row['evidence']]
+    return [groups[k] for k in sorted(groups)], sorted(set(notes)-covered)
+
+
+def review(lib, args):
+    _, _, existing = navigation.render(lib)
+    rules = relations.Rules(lib.state)
+    spec = lib.state/'cards.json'
+    config = load(spec) if spec.exists() else {'cards':{}}
+    catalog = {(c['domain'],c['name']):k for k,c in config['cards'].items()}
+    used = {p.stem.casefold() for p in (cards.GUIDE, cards.HOME, cards.ROUTE)}
+    for card in config['cards'].values():
+        used.update((card.get('title',card['name']).casefold(), (card['area']+'概览').casefold()))
+    used.update(config.get('titles',{}).get(n,d['title']).casefold() for n,d in existing.items())
+    sources = {d['source_id'] for d in existing.values() if d['source_id']}
+    aliases = relations.source_aliases(config, sources)
+    conflicts, notes, duplicates, titles = [], {}, [], {}
+    if not args.incoming.is_dir() or args.incoming.is_relative_to(lib.root):
+        raise ValueError('成稿目录不存在')
+    for folder in sorted(args.incoming.iterdir()):
+        if folder.name.startswith('.') or not folder.is_dir():
+            continue
+        try:
+            doc = published(task.safe(folder), args.incoming, rules)
+            nid, sid = doc['note_id'], doc['source_id']
+            if sid in sources or sid in aliases:
+                duplicates.append(dict(source=sid, primary=aliases.get(sid,{}).get('primary',sid)))
+                raise ValueError('重复来源 '+sid)
+            if nid in notes or nid in existing:
+                raise ValueError('重复笔记标识 '+nid)
+            title = safe_title(doc['title'], used)
+            if title != doc['title']:
+                titles[nid] = title
+            sources.add(sid)
+            notes[nid] = doc
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            conflicts.append(f'{folder.name} {exc}')
+    if not notes:
+        conflicts.append('没有可预检的新增成稿')
+    manifest = load(args.manifest) if args.manifest else {}
+    if set(manifest)-{'version','expected','source_aliases'}:
+        raise ValueError('清单字段无效')
+    proposals = relations.source_aliases(manifest, sources)
+    for sid in proposals:
+        if sid in aliases and proposals[sid] != aliases[sid]:
+            conflicts.append('已有来源映射不同 '+sid)
+    expected = manifest.get('expected', [])
+    if not isinstance(expected,list) or any(not re.fullmatch(metadata.KEY,s) for s in expected):
+        raise ValueError('expected 需要来源键列表')
+    missing = sorted(set(expected)-sources-set(aliases)-set(proposals))
+    conflicts.extend('缺分集或来源 '+s for s in missing)
+    if expected:
+        conflicts.extend('清单外来源 '+d['source_id'] for d in notes.values()
+                         if d['source_id'] not in expected)
+    evidence = args.evidence if not conflicts else None
+    groups, absent = candidates(evidence, notes, rules, catalog)
+    gaps = cards.gaps(config, {**existing, **notes})
+    selected = draft(args.selection, groups, catalog, config) if args.selection and not conflicts else {}
+    return dict(**selected, evidence_skipped=bool(args.evidence and conflicts), status='仅预检，候选未批准', conflicts=conflicts, duplicates=duplicates,
+        missing_sources=missing, missing_handoffs=absent, proposed_source_aliases=proposals,
+        suggested_titles=titles, notes={nid:dict(path=d['path'], source_id=d['source_id'],
+            matrix_body_lines=d['matrices']) for nid,d in notes.items()},
+        confirmed_gaps=gaps, groups=groups, counts=dict(notes=len(notes), concepts=len(groups),
+            unconfirmed=sum(not g['confirmed'] for g in groups),
+            existing=sum(bool(g['existing_key']) for g in groups),
+            deferred=sum(bool(s.get('deferred')) for g in groups for s in g['sources'].values()),
+            synonyms=sum(r['type']=='同义' for g in groups for r in g['relations']),
+            repeated=sum(len(g['sources'])>1 for g in groups),
+            evidence=sum(len(s['evidence']) for g in groups for s in g['sources'].values()),
+            key_conflicts=sum(g['key_conflict'] for g in groups),
+            missing_evidence=sum(len(g['missing_evidence']) for g in groups),
+            relations=sum(len(g['relations']) for g in groups),
+            disputes=sum(len(g['disputes']) for g in groups)))
+
+
+def draft(selection, groups, catalog, config):
+    """Compile only explicitly selected evidence. Rules and patch remain separate."""
+    data = load(selection)
+    if set(data) != {'version','cards'} or not isinstance(data['cards'], dict):
+        raise ValueError('选取文件仅接受 version 和 cards')
+    by_pair = {(g['domain'],g['concept']):g for g in groups}
+    patch, proposed, seen = {}, [], set()
+    for key, choice in data['cards'].items():
+        name(key)
+        if not isinstance(choice, dict) or set(choice)-{
+                'domain','name','area','topic','summary','title','pick','links'}:
+            raise ValueError(f'卡片选取字段无效 {key}')
+        pair = name(choice['domain']), name(choice['name'])
+        g = by_pair.get(pair)
+        if not g or pair in seen or g['key_conflict'] or catalog.get(pair,key) != key:
+            raise ValueError(f'请先核对概念或键冲突 {key}')
+        seen.add(pair)
+        item = {}
+        if key in config['cards']:
+            if key != g['existing_key'] or set(choice)-{'domain','name','pick','links'}:
+                raise ValueError(f'已有卡片不可覆盖 {key}')
+        else:
+            item = {f:name(choice[f]) for f in ('domain','name','area','topic','summary')}
+            cards.label(item['area'])
+            cards.label(item['topic'])
+            cards.label(choice.get('title', item['name']))
+            if 'title' in choice:
+                item['title'] = cards.label(choice['title'])
+            if not g['confirmed']:
+                proposed.append(dict(domain=pair[0], name=pair[1]))
+        pick = choice['pick']
+        if not isinstance(pick, dict) or set(pick) != set(g['sources']):
+            raise ValueError(f'请为每篇关联笔记选择一个证据序号 {key}')
+        item['sources'] = {}
+        for nid, pos in pick.items():
+            values = g['sources'][nid]['evidence']
+            if type(pos) is not int or not 0 <= pos < len(values):
+                raise ValueError(f'证据序号无效 {key} {nid}')
+            ev = values[pos]
+            item['sources'][nid] = [ev['time'], ev['point']]
+        if 'links' in choice:
+            item['links'] = choice['links']
+        patch[key] = item
+    for key, item in patch.items():
+        if not isinstance(item.get('links',{}), dict):
+            raise ValueError('links 应为对象')
+        for other, reason in item.get('links',{}).items():
+            name(reason)
+            if (key == other or other not in patch and other not in config['cards']
+                    or key in patch.get(other,{}).get('links',{})
+                    or key in config['cards'].get(other,{}).get('links',{})):
+                raise ValueError(f'无效关联 {key} {other}')
+    return dict(proposed_concepts=proposed, proposed_patch=dict(version=1, cards=patch))

@@ -145,7 +145,15 @@ def snapshot(lib, args):
                     or not isinstance(config.get('cards'), dict)):
                 raise Conflict('卡片配置无效')
             if gaps:
-                return dict(status='仅检查', gaps=cards.gaps(config, rendered[2]), unconfirmed=pending)
+                missing = cards.gaps(config, rendered[2])
+                terms = [json.loads(d['taxonomy']) for d in rendered[2].values()]
+                counts = dict(unconfirmed_notes=len(pending),
+                              unconfirmed_concepts=len({(t['domain'], c) for t in terms
+                                                        for c in t['unconfirmed']}),
+                              missing_cards=sum(g['key'] is None for g in missing),
+                              missing_sources=sum(len(g['missing']) for g in missing),
+                              review_sources=sum(len(g['review']) for g in missing))
+                return dict(status='仅检查', gaps=missing, unconfirmed=pending, counts=counts)
             if patch is not None:
                 delta = navigation.current(task.cli_path(patch))
                 if not delta:

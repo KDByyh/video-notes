@@ -39,6 +39,7 @@ requirements-cuda.txt
 requirements-download.txt
 requirements.txt
 scripts/assemble-notes.sh
+scripts/batch_review.py
 scripts/cards.py
 scripts/check-notes.py
 scripts/comparison.py

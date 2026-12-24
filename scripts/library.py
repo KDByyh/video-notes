@@ -14,6 +14,9 @@ def run(a):
     if a.op == 'init':
         return index.init(root, a.videos)
     lib = index.Library(root)
+    if a.op == 'batch-review':
+        import batch_review
+        return batch_review.review(lib, a)
     if a.op == 'scan':
         return lib.scan()[1]
     if a.op in ('index','rebuild'):
@@ -68,6 +71,11 @@ def main():
     sub.add_parser('scan').add_argument('--dry-run',action='store_true',required=True)
     sub.add_parser('index')
     sub.add_parser('rebuild').add_argument('--no-fts',action='store_true')
+    batch = sub.add_parser('batch-review', help='只读预检批次并归并候选证据')
+    batch.add_argument('--incoming', required=True, type=task.cli_path)
+    batch.add_argument('--evidence', type=task.cli_path)
+    batch.add_argument('--manifest', type=task.cli_path)
+    batch.add_argument('--selection', type=task.cli_path)
     nav = sub.add_parser('navigate',help='预览或生成通用 Markdown 导航')
     mode = nav.add_mutually_exclusive_group()
     mode.add_argument('--dry-run',action='store_true',help='仅预览（默认）')
@@ -132,7 +140,7 @@ def main():
     except (index.Missing, ValueError, OSError, TypeError, KeyError, sqlite3.Error) as exc:
         code = 2 if isinstance(exc,index.Missing) else 3 if isinstance(exc,ValueError) else 1
         result = dict(error=str(exc))
-    if a.json:
+    if a.json or a.op == 'batch-review':
         print(json.dumps(dict(result,ok=not code,code=code),ensure_ascii=False))
     elif a.op == 'compare' and not code:
         from comparison import display
