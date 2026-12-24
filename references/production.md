@@ -57,7 +57,7 @@ STAGE=$("$PY" "$S/task.py" stage "$WORK" "$DEST")
 NOTE="$STAGE/index.md"
 ```
 
-只创建一次 STAGE。也可把 NOTE 改为暂存目录中的 `标题-视频总结.md`。图文任务按计划选图，例如 `"$PY" "$S/pick-images.py" "$WORK" "$STAGE" f_00009=核对结果`。以实际帧号和输出路径为准。按画质指南逐图填写 images.json。零图跳过。按对应骨架写入 NOTE，回查对象、关键值、实际结果和来源时间。公式与代码必须有清晰画面证据。
+只创建一次 STAGE。也可把 NOTE 改为暂存目录中的 `标题-视频总结.md`。图文任务按计划选图，例如 `"$PY" "$S/pick-images.py" "$WORK" "$STAGE" f_00009=核对结果`。以实际帧号和输出路径为准。按画质指南逐图填写 images.json。零图跳过。按对应骨架写入 NOTE，回查对象、关键值、实际结果和来源时间。交稿前按[快速档](summary-template.md#快速档怎样适当补充)或[标准档](summary-template.md#标准档正文怎么展开)的对应规则复查关键转折、例子和图文重复。公式与代码必须有清晰画面证据。
 
 ```bash
 "$PY" "$S/check-notes.py" "$NOTE" --work "$WORK" --budget-log "$WORK/readlog.txt"
