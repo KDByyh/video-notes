@@ -17,14 +17,14 @@ WORK="$RUN/work"
 cat "$RUN/probe.json"
 ```
 
-核对标题、分集、字幕和原生档位。按[写作入口](summary-template.md)确定深度与主类型。下面两条路径只选一条。
+核对标题、分集、字幕和原生档位。按[写作入口](summary-template.md)确定深度与主类型。用户未指定深度时默认用快速档（quick），概览简短，在一至三个关键转折处用原片里的原因、例子或验证结果补一两句。已经讲清的地方不扩写，不设最低字数或增幅。用户另有要求时按当次要求选择。下面两条路径只选一条。
 
 ## 图文或经选择的降级
 
-按[画质与补图](quality.md)核对实际尺寸。示例为标准教程，替换为实际深度与类型。按需查看[预设](presets.md)。只在用户明确选择后给 plan.py 加 --choice preview 或 --choice text，改用新的 RUN 和 WORK。后者只登记来源，跳过图片步骤。
+按[画质与补图](quality.md)核对实际尺寸。示例为快速档教程，替换为实际深度与类型。按需查看[预设](presets.md)。只在用户明确选择后给 plan.py 加 --choice preview 或 --choice text，改用新的 RUN 和 WORK。后者只登记来源，跳过图片步骤。
 
 ```bash
-"$PY" "$S/plan.py" standard tutorial > "$RUN/plan.json"
+"$PY" "$S/plan.py" quick tutorial > "$RUN/plan.json"
 PLAN="$RUN/plan.json" bash "$S/fetch-hd.sh" "$INPUT" "$WORK"
 ```
 
