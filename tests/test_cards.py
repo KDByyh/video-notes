@@ -198,3 +198,37 @@ class Cards(unittest.TestCase):
         self.page.unlink()
         self.assertTrue(self.patch({},code=3)['conflicts'])
         self.assertFalse(self.page.exists())
+
+    def test_sections_and_multiple_segments(self):
+        self.start_patch()
+        old = self.page.read_bytes()
+        tail = '个人心得\r\n'.encode()
+        self.page.write_bytes(old+tail)
+        data = dict(cards=dict(join=dict(
+            sections={'综合理解':dict(text='比较两边的键。',refs=['a','b'])},
+            segments={'a':{'00:04':dict(type='条件',point='先查重',end='00:05')}})))
+        self.patch(data,self.patch(data)['token'])
+        self.assertTrue(self.page.read_bytes().endswith(tail))
+        self.assertIn('来源 1、2',self.page.read_text())
+        self.assertIn('00:04–00:05',self.page.read_text())
+        self.assertFalse(self.patch(data)['additions'])
+        data['cards']['join'].pop('sections')
+        data['cards']['join']['segments']['a']={'00:02':dict(type='实例',point='另一个例子')}
+        self.patch(data,self.patch(data)['token'])
+        self.assertLess(self.page.read_text().index('另一个例子'),self.page.read_text().index('先查重'))
+        self.assertEqual(json.loads(self.spec.read_text())['cards']['join']['sources'],self.card['sources'])
+        data['cards']['join']['segments']['a']['00:02']['point']='覆盖'
+        self.patch(data,code=3)
+        self.assertIn('另一个例子',self.page.read_text())
+
+    def test_invalid_evidence(self):
+        self.start_patch()
+        old = self.page.read_bytes()
+        ev = dict(type='条件',point='适用范围')
+        for field in [dict(sections={'综合理解':dict(text='只有一个',refs=['a'])}),
+                      dict(sections={'适用条件':dict(text='错',refs=['x'])}),
+                      dict(segments={'a':{'00:01':ev}}),dict(segments={'x':{'00:02':ev}}),
+                      dict(segments={'a':{'00:04':dict(ev,end='00:03')}}),
+                      dict(segments={'a':{'00:60':ev}})]:
+            self.patch(dict(cards=dict(join=field)),code=3)
+        self.assertEqual(self.page.read_bytes(),old)

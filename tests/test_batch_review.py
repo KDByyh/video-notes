@@ -117,3 +117,32 @@ source_id: {sid}
         self.assertFalse(self.patch(data)['updated'])
         for sid,primary in [(self.sid,self.sid),(self.alt,self.alt),('bad',self.sid)]:
             self.patch(dict(source_aliases={sid:dict(primary=primary,reason='冲突')}),code=3)
+
+    def test_review_existing_multiple_picks(self):
+        import shutil
+        self.setup_batch()
+        def select(pick):
+            self.write(self.select,cards={'join':dict(domain='表格',name='数据连接',pick={'c':pick})})
+        select([1,0])
+        args = ['--selection',self.select]
+        draft=self.review(*args)['proposed_patch']['cards']
+        self.assertEqual(draft['join']['sources']['c'],['01:00','合并两表'])
+        self.assertEqual(draft['join']['segments']['c']['00:02']['end'],'00:08')
+        self.review('--review-existing',code=3)
+        shutil.copytree(self.folder/'c',self.lib/'Videos/c')
+        self.cli('index')
+        data=dict(titles={'c':'第三课'},cards={'join':dict(sources={'c':['01:00','合并两表']})})
+        self.patch(data,self.patch(data)['token'])
+        self.review(code=3)
+        select(0)
+        result=self.review(*args,'--review-existing')['proposed_patch']['cards']['join']
+        self.assertEqual(result,dict(segments=draft['join']['segments']))
+        self.patch(dict(cards={'join':result}),self.patch(dict(cards={'join':result}))['token'])
+        self.assertIn('00:02–00:08',self.page.read_text())
+        f=self.folder/'c/index.md'
+        f.write_text(f.read_text()+'修改')
+        pub=self.folder/'c/publication.json'
+        info=json.loads(pub.read_text())
+        info['files']['index.md']=hashlib.sha256(f.read_bytes()).hexdigest()
+        pub.write_text(json.dumps(info))
+        self.review('--review-existing',code=3)

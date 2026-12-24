@@ -75,6 +75,7 @@ def main():
     batch.add_argument('--incoming', required=True, type=task.cli_path)
     batch.add_argument('--evidence', type=task.cli_path)
     batch.add_argument('--manifest', type=task.cli_path)
+    batch.add_argument('--review-existing', action='store_true', help='仅复核已入库且正文指纹一致的原稿')
     batch.add_argument('--selection', type=task.cli_path)
     nav = sub.add_parser('navigate',help='预览或生成通用 Markdown 导航')
     mode = nav.add_mutually_exclusive_group()

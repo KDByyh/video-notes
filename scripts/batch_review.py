@@ -66,15 +66,6 @@ def published(folder, root, rules):
     return doc
 
 
-def stamp(value, duration):
-    if not isinstance(value, str) or not re.fullmatch(r'\d{2,}:[0-5]\d', value):
-        raise ValueError('证据时间需要累计 mm:ss')
-    seconds = int(value[:-3])*60+int(value[-2:])
-    if duration is not None and seconds >= duration:
-        raise ValueError(f'证据时间越界 {value}')
-    return seconds
-
-
 def candidates(folder, notes, rules, catalog):
     groups = {}
     for nid, doc in notes.items():
@@ -122,10 +113,10 @@ def candidates(folder, notes, rules, catalog):
                     raise ValueError('evidence 和 relations 需要列表')
                 for ev in item.get('evidence', []):
                     if (not isinstance(ev, dict) or set(ev) - {'time','end','type','point','location'}
-                            or ev.get('type') not in ('定义','预告','直觉','推导','实例','应用','条件','分歧')):
+                            or ev.get('type') not in cards.TYPES):
                         raise ValueError('证据格式或类别无效')
                     duration = notes[nid]['duration']
-                    if stamp(ev.get('end', ev['time']), duration) < stamp(ev['time'], duration):
+                    if cards.stamp(ev.get('end', ev['time']), duration) < cards.stamp(ev['time'], duration):
                         raise ValueError('证据结束早于开始')
                     name(ev['point'])
                     if 'location' in ev:
@@ -177,6 +168,13 @@ def review(lib, args):
         try:
             doc = published(task.safe(folder), args.incoming, rules)
             nid, sid = doc['note_id'], doc['source_id']
+            if args.review_existing:
+                previous = existing.get(nid)
+                if (not previous or nid in notes or sid != previous['source_id']
+                        or doc['fingerprint'] != previous['fingerprint']):
+                    raise ValueError('库内标识、来源或正文不匹配，或输入重复')
+                notes[nid] = doc
+                continue
             if sid in sources or sid in aliases:
                 duplicates.append(dict(source=sid, primary=aliases.get(sid,{}).get('primary',sid)))
                 raise ValueError('重复来源 '+sid)
@@ -190,7 +188,7 @@ def review(lib, args):
         except (ValueError, OSError, TypeError, KeyError) as exc:
             conflicts.append(f'{folder.name} {exc}')
     if not notes:
-        conflicts.append('没有可预检的新增成稿')
+        conflicts.append('没有可预检的成稿')
     manifest = load(args.manifest) if args.manifest else {}
     if set(manifest)-{'version','expected','source_aliases'}:
         raise ValueError('清单字段无效')
@@ -210,7 +208,7 @@ def review(lib, args):
     groups, absent = candidates(evidence, notes, rules, catalog)
     gaps = cards.gaps(config, {**existing, **notes})
     selected = draft(args.selection, groups, catalog, config) if args.selection and not conflicts else {}
-    return dict(**selected, evidence_skipped=bool(args.evidence and conflicts), status='仅预检，候选未批准', conflicts=conflicts, duplicates=duplicates,
+    return dict(**selected, review_existing=args.review_existing, evidence_skipped=bool(args.evidence and conflicts), status='仅预检，候选未批准', conflicts=conflicts, duplicates=duplicates,
         missing_sources=missing, missing_handoffs=absent, proposed_source_aliases=proposals,
         suggested_titles=titles, notes={nid:dict(path=d['path'], source_id=d['source_id'],
             matrix_body_lines=d['matrices']) for nid,d in notes.items()},
@@ -237,7 +235,7 @@ def draft(selection, groups, catalog, config):
     for key, choice in data['cards'].items():
         name(key)
         if not isinstance(choice, dict) or set(choice)-{
-                'domain','name','area','topic','summary','title','pick','links'}:
+                'domain','name','area','topic','summary','title','pick','links','sections'}:
             raise ValueError(f'卡片选取字段无效 {key}')
         pair = name(choice['domain']), name(choice['name'])
         g = by_pair.get(pair)
@@ -246,7 +244,7 @@ def draft(selection, groups, catalog, config):
         seen.add(pair)
         item = {}
         if key in config['cards']:
-            if key != g['existing_key'] or set(choice)-{'domain','name','pick','links'}:
+            if key != g['existing_key'] or set(choice)-{'domain','name','pick','links','sections'}:
                 raise ValueError(f'已有卡片不可覆盖 {key}')
         else:
             item = {f:name(choice[f]) for f in ('domain','name','area','topic','summary')}
@@ -258,15 +256,42 @@ def draft(selection, groups, catalog, config):
             if not g['confirmed']:
                 proposed.append(dict(domain=pair[0], name=pair[1]))
         pick = choice['pick']
-        if not isinstance(pick, dict) or set(pick) != set(g['sources']):
-            raise ValueError(f'请为每篇关联笔记选择一个证据序号 {key}')
-        item['sources'] = {}
-        for nid, pos in pick.items():
+        prior = config['cards'].get(key, {}).get('sources', {})
+        if (not isinstance(pick, dict) or set(pick)-set(g['sources'])
+                or set(g['sources'])-set(prior)-set(pick)):
+            raise ValueError(f'新增来源需要主证据 {key}')
+        for nid, selection in pick.items():
             values = g['sources'][nid]['evidence']
-            if type(pos) is not int or not 0 <= pos < len(values):
-                raise ValueError(f'证据序号无效 {key} {nid}')
-            ev = values[pos]
-            item['sources'][nid] = [ev['time'], ev['point']]
+            positions = selection if isinstance(selection,list) else [selection]
+            if not positions:
+                raise ValueError('证据序号不能为空')
+            main = prior.get(nid)
+            for pos in positions:
+                if type(pos) is not int or not 0 <= pos < len(values):
+                    raise ValueError(f'证据序号无效 {key} {nid}')
+                ev = values[pos]
+                point = [ev['time'], ev['point']]
+                if main is None:
+                    main = point
+                    item.setdefault('sources',{})[nid] = point
+                elif point != main:
+                    segments = item.setdefault('segments',{}).setdefault(nid,{})
+                    part = {k:ev[k] for k in ('end','type','point') if k in ev}
+                    if main[0] == ev['time'] or segments.setdefault(ev['time'],part) != part:
+                        raise ValueError(f'同一时间内容冲突 {nid} {ev["time"]}')
+        if 'sections' in choice:
+            prior_sections = config['cards'].get(key,{}).get('sections',{})
+            if not isinstance(choice['sections'],dict):
+                raise ValueError('卡片说明应为对象')
+            for heading, block in choice['sections'].items():
+                if heading in prior_sections and prior_sections[heading] != block:
+                    raise ValueError(f'已有说明不同 {key} {heading}')
+            item['sections'] = choice['sections']
+        combined = {**prior, **item.get('sources',{})}
+        cards.details(dict(sources=combined, sections=item.get('sections',{}),
+                           segments=item.get('segments',{})),dict.fromkeys(combined))
+        if not item and 'links' not in choice:
+            continue
         if 'links' in choice:
             item['links'] = choice['links']
         patch[key] = item

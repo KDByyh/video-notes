@@ -98,6 +98,61 @@ def gaps(config, docs):
     return result
 
 
+TYPES = ('定义','预告','直觉','推导','实例','应用','条件','分歧')
+SECTIONS = ('综合理解', '适用条件', '容易混淆')
+
+
+def stamp(value, duration):
+    if not isinstance(value, str) or not re.fullmatch(r'\d{2,}:[0-5]\d', value):
+        raise Conflict('证据时间需要累计 mm:ss')
+    seconds = int(value[:-3])*60+int(value[-2:])
+    if duration is not None and seconds >= duration:
+        raise Conflict(f'证据时间越界 {value}')
+    return seconds
+
+
+def details(card, durations):
+    sources = card['sources']
+    sections = card.get('sections', {})
+    if not isinstance(sections, dict) or set(sections)-set(SECTIONS):
+        raise Conflict('卡片说明只接受综合理解、适用条件和容易混淆')
+    for title in SECTIONS:
+        if title not in sections:
+            continue
+        block = sections[title]
+        if not isinstance(block, dict) or set(block) != {'text','refs'}:
+            raise Conflict('卡片说明需要 text 和 refs')
+        refs = block['refs']
+        if (not isinstance(refs, list) or not refs or not all(isinstance(n,str) for n in refs)
+                or len(set(refs)) != len(refs) or not set(refs) <= set(sources)
+                or title == '综合理解' and len(refs) < 2):
+            raise Conflict(f'{title} 需要可追溯的本卡来源，综合理解至少两篇')
+        name(block['text'])
+    segments = card.get('segments', {})
+    if not isinstance(segments, dict) or not set(segments) <= set(sources):
+        raise Conflict('补充片段须对应本卡来源')
+    ordered = []
+    for nid, main in sources.items():
+        if not isinstance(main, list) or len(main) != 2:
+            raise Conflict('每条视频出处需要时间和内容')
+        duration = durations[nid]
+        used = {stamp(main[0],duration)}
+        entries = segments.get(nid,{})
+        if not isinstance(entries, dict):
+            raise Conflict('补充片段应按开始时间分组')
+        for start, ev in sorted(entries.items(),key=lambda kv:stamp(kv[0],duration)):
+            if (not isinstance(ev,dict) or set(ev)-{'end','type','point'}
+                    or ev.get('type') not in TYPES):
+                raise Conflict('补充片段字段或类别无效')
+            seconds = stamp(start,duration)
+            if seconds in used or stamp(ev.get('end',start),duration)<seconds:
+                raise Conflict(f'片段起点重复或区间倒置 {nid} {start}')
+            used.add(seconds)
+            name(ev.get('point'))
+            ordered.append((nid,start,ev))
+    return ordered
+
+
 def merge(config, patch, docs):
     """Only add reviewed data. Old values and ordering are authoritative."""
     if (not isinstance(patch, dict) or type(patch.get('version')) is not int
@@ -140,9 +195,18 @@ def merge(config, patch, docs):
         card = config['cards'].setdefault(key, {})
         if not isinstance(card, dict):
             raise Conflict(f'卡片配置错误 {key}')
-        nested = {'links', 'sources', 'disputes'}
+        nested = {'links', 'sources', 'disputes', 'sections'}
         for field, value in update.items():
-            if field in nested:
+            if field == 'segments':
+                for nid, additions in entries(update, field):
+                    if not isinstance(additions, dict) or not additions:
+                        raise Conflict('需要按时间分组的片段')
+                    target = card.setdefault(field, {})
+                    if not isinstance(target, dict):
+                        raise Conflict('已有片段格式错误')
+                    for start, ev in additions.items():
+                        insert(target.setdefault(nid, {}), start, ev, f'{key}/segments/{nid}/{start}')
+            elif field in nested:
                 for ref, addition in entries(update, field):
                     if field == 'links':
                         name(addition)
@@ -288,17 +352,22 @@ def render(lib, public, docs, config):
                  '> '+paragraph(card['summary'])]
         if aliases:
             lines.append('也称　'+'、'.join(map(text, aliases)))
+        more = details(card, durations)
+        for title in SECTIONS:
+            block = card.get('sections',{}).get(title)
+            if block:
+                refs = '、'.join(str(list(card['sources']).index(n)+1) for n in block['refs'])
+                lines.append(f"**{title}**　{paragraph(block['text'])} 〔来源 {refs}〕")
         lines.append('## 视频中的例子')
-        for nid, evidence in card['sources'].items():
-            if not isinstance(evidence, list) or len(evidence) != 2:
-                raise Conflict('每条视频出处需要时间和内容')
-            stamp, point = evidence
-            if not re.fullmatch(r'\d{2,}:[0-5]\d', stamp):
-                raise Conflict(f'时间应为累计分钟和秒 {stamp}')
-            seconds = int(stamp[:-3])*60+int(stamp[-2:])
-            if durations[nid] is not None and seconds >= durations[nid]:
-                raise Conflict(f'出处超出原片 {stamp}')
-            lines.append(f'- {jump(page, videos[nid])} · {stamp}　{paragraph(point)}')
+        for i, (nid, (start, point)) in enumerate(card['sources'].items(), 1):
+            bullet = f'{i}.' if card.get('sections') else '-'
+            lines.append(f'{bullet} {jump(page, videos[nid])} · {start}　{paragraph(point)}')
+        if more:
+            box = [f'> [!example]- 更多片段（{len(more)}）']
+            for nid, start, ev in more:
+                span = start + ('–'+ev['end'] if 'end' in ev else '')
+                box.append(f"> - {jump(page,videos[nid])} · {span} · {ev['type']}　{paragraph(ev['point'])}")
+            lines.append('\n'.join(box))
         if 'extra' in card and (not isinstance(card['extra'], list) or len(card['extra']) != 2):
             raise Conflict('补充需要一句话和 HTTPS 来源')
         if card.get('extra'):
