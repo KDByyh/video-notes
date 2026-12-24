@@ -20,6 +20,7 @@ examples/obsidian/Vault/Videos/join/核对行数-视频总结.md
 examples/obsidian/relations.json
 references/followup.md
 references/glossary.md
+references/handoff.md
 references/library.md
 references/obsidian.md
 references/presets.md
@@ -51,6 +52,7 @@ scripts/fetch-hd.sh
 scripts/followup.py
 scripts/frame_clock.py
 scripts/glossary.py
+scripts/handoff.py
 scripts/image_paths.py
 scripts/learning.py
 scripts/library.py

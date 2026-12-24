@@ -66,7 +66,28 @@ def published(folder, root, rules):
     return doc
 
 
-def candidates(folder, notes, rules, catalog):
+def validate_native(data, doc):
+    if data['fingerprint'] != doc['fingerprint']:
+        raise ValueError('交接与当前成稿版本不符')
+    terms = set()
+    for item in data['items']:
+        if not isinstance(item, dict) or not isinstance(item.get('evidence'), list):
+            raise ValueError('每个原词需要 evidence 列表')
+        term = name(item['term'])
+        if term in terms:
+            raise ValueError('同一原词的证据应合并')
+        terms.add(term)
+        if not item['evidence'] and (not item.get('defer') or item.get('relations')):
+            raise ValueError('无证据时需暂缓且不提关系')
+        for ev in item['evidence']:
+            if not isinstance(ev, dict) or ev.get('type') not in cards.TYPES:
+                raise ValueError(f'{term} 的证据类别应为 ' + '、'.join(cards.TYPES))
+            name(ev.get('location'))
+    if terms != set(doc['concepts']):
+        raise ValueError('交接需覆盖成稿所有概念原词')
+
+
+def candidates(folder, notes, rules, catalog, *, native=None):
     groups = {}
     for nid, doc in notes.items():
         tax = json.loads(doc['taxonomy'])
@@ -80,21 +101,24 @@ def candidates(folder, notes, rules, catalog):
             row = group['sources'].setdefault(nid, dict(terms=[], evidence=[]))
             row['terms'].append(term)
     covered = set()
-    if folder is not None:
-        if not folder.is_dir():
+    if folder is not None or native is not None:
+        if folder is not None and not folder.is_dir():
             raise ValueError('请选择仅包含逐篇 JSON 的证据目录')
-        for path in sorted(folder.glob('*.json')):
-            data = load(path)
+        inputs = [('DSH', native)] if native is not None else (
+            (p.name, load(p)) for p in sorted(folder.glob('*.json')))
+        for filename, data in inputs:
             nid = data.get('note_id')
             if (nid not in notes or nid in covered or data.get('source_id') != notes[nid]['source_id']
                     or not isinstance(data.get('items'), list)
-                    or set(data) - {'version','note_id','source_id','items'}):
-                raise ValueError(f'交接标识重复、来源不符或字段错误 {path.name}')
+                    or set(data) - {'version','note_id','source_id','items','fingerprint'}):
+                raise ValueError(f'交接标识重复、来源不符或字段错误 {filename}')
+            if 'fingerprint' in data:
+                validate_native(data, notes[nid])
             covered.add(nid)
             for item in data['items']:
                 if not isinstance(item, dict) or set(item) - {
                         'domain','term','key','evidence','relations','dispute','defer'}:
-                    raise ValueError(f'候选字段错误 {path.name}')
+                    raise ValueError(f'候选字段错误 {filename}')
                 domain, term = name(item['domain']), name(item['term'])
                 pair = domain, rules.lookup.get((domain, term), (term, []))[0]
                 group = groups.get(pair)
@@ -145,6 +169,28 @@ def candidates(folder, notes, rules, catalog):
             '已确认缺卡' if group['confirmed'] else '待确认')
         group['missing_evidence'] = [n for n, row in group['sources'].items() if not row['evidence']]
     return [groups[k] for k in sorted(groups)], sorted(set(notes)-covered)
+
+
+def domain_hints(groups, rules, catalog):
+    """Flag exact names in other domains without adding candidates or linking cards."""
+    names = defaultdict(set)
+    for (domain, concept), key in catalog.items():
+        names[concept].add((domain, concept, key))
+    for (domain, alias), (concept, _) in rules.lookup.items():
+        key = catalog.get((domain, concept))
+        if key:
+            names[alias].add((domain, concept, key))
+    hints = []
+    for group in groups:
+        if group['existing_key'] or group['confirmed']:
+            continue
+        for nid, row in group['sources'].items():
+            for term in row['terms']:
+                for domain, concept, key in sorted(names.get(term, ())):
+                    if domain != group['domain']:
+                        hints.append(dict(note_id=nid, term=term, domain=group['domain'],
+                                          other_domain=domain, concept=concept, key=key))
+    return hints
 
 
 def review(lib, args):
@@ -210,6 +256,7 @@ def review(lib, args):
     selected = draft(args.selection, groups, catalog, config) if args.selection and not conflicts else {}
     return dict(**selected, review_existing=args.review_existing, evidence_skipped=bool(args.evidence and conflicts), status='仅预检，候选未批准', conflicts=conflicts, duplicates=duplicates,
         missing_sources=missing, missing_handoffs=absent, proposed_source_aliases=proposals,
+        domain_hints=domain_hints(groups, rules, catalog),
         suggested_titles=titles, notes={nid:dict(path=d['path'], source_id=d['source_id'],
             matrix_body_lines=d['matrices']) for nid,d in notes.items()},
         confirmed_gaps=gaps, groups=groups, counts=dict(notes=len(notes), concepts=len(groups),
