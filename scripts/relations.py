@@ -10,7 +10,7 @@ def unique(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f'relations.json 重复键 {key}')
+            raise ValueError(f'JSON 重复键 {key}')
         result[key] = value
     return result
 

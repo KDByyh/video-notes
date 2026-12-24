@@ -11,8 +11,7 @@ import image_paths
 from library_index import Conflict
 import metadata
 from navigation import link, text
-from relations import name, unique
-import task
+from relations import name
 
 
 GUIDE = Path('00 使用说明.md')
@@ -50,16 +49,108 @@ def video_body(lib, source, target, public, pages):
     return fields, ''.join(lines).strip()
 
 
-def render(lib, public, docs):
-    config = json.loads(task.safe(lib.state/'cards.json').read_text(encoding='utf8'),
-                        object_pairs_hook=unique)
+def confirmed(docs):
+    matches = defaultdict(dict)
+    for nid, doc in docs.items():
+        info = json.loads(doc['taxonomy'])
+        for concept, match in info['matches'].items():
+            matches[info['domain'], concept][nid] = match['aliases']
+    return matches
+
+
+def gaps(config, docs):
+    """Compare confirmed concepts and reviewed sources without proposing removals."""
+    matches = confirmed(docs)
+    covered = set()
+    result = []
+    for key, card in config['cards'].items():
+        pair = (name(card['domain']), name(card['name']))
+        if pair in covered or not isinstance(card.get('sources'), dict):
+            raise Conflict(f'卡片重复或出处格式不符 {key}')
+        covered.add(pair)
+        expected = set(matches.get(pair, {}))
+        actual = set(card['sources'])
+        if expected != actual or not expected:
+            result.append(dict(key=key, domain=pair[0], name=pair[1],
+                               missing=sorted(expected-actual), review=sorted(actual-expected)))
+    for domain, concept in sorted(set(matches)-covered):
+        result.append(dict(key=None, domain=domain, name=concept,
+                           missing=sorted(matches[domain, concept]), review=[]))
+    return result
+
+
+def merge(config, patch, docs):
+    """Only add reviewed data. Old values and ordering are authoritative."""
+    if (not isinstance(patch, dict) or type(patch.get('version')) is not int
+            or patch['version'] != 1 or set(patch) - {'version', 'cards', 'titles', 'route'}):
+        raise Conflict('增量文件需要 version 1，可含 cards、titles、route')
+    changes = []
+
+    def insert(target, key, value, path):
+        if not isinstance(target, dict):
+            raise Conflict(f'已有配置应为对象 {path}')
+        if key in target:
+            if target[key] != value:
+                raise Conflict(f'已有内容不同，保留原值，请人工核对 {path}')
+        else:
+            target[key] = value
+            changes.append(path)
+
+    def entries(data, field):
+        values = data.get(field, {})
+        if not isinstance(values, dict):
+            raise Conflict(f'{field} 应为对象')
+        return values.items()
+
+    for nid, title in entries(patch, 'titles'):
+        if nid not in docs:
+            raise Conflict(f'未知视频 {nid}')
+        insert(config.setdefault('titles', {}), nid, label(title), 'titles/'+nid)
+    for key, update in entries(patch, 'cards'):
+        name(key)
+        if not isinstance(update, dict) or not update:
+            raise Conflict(f'卡片增量为空或无效 {key}')
+        card = config['cards'].setdefault(key, {})
+        if not isinstance(card, dict):
+            raise Conflict(f'卡片配置错误 {key}')
+        nested = {'links', 'sources', 'disputes'}
+        for field, value in update.items():
+            if field in nested:
+                for ref, addition in entries(update, field):
+                    if field == 'links':
+                        name(addition)
+                    insert(card.setdefault(field, {}), ref, addition, f'{key}/{field}/{ref}')
+            elif field in {'domain','name','area','topic','title','summary','extra','dispute'}:
+                insert(card, field, value, f'{key}/{field}')
+            else:
+                raise Conflict(f'不支持的卡片字段 {key}/{field}')
+        for field in ('domain','name','area','topic','summary','sources'):
+            if field not in card:
+                raise Conflict(f'新卡片缺少 {key}/{field}')
+    steps = patch.get('route', [])
+    if not isinstance(steps, list):
+        raise Conflict('route 应为列表')
+    for step in steps:
+        if not isinstance(step, list) or len(step) != 2 or name(step[0]) not in config['cards']:
+            raise Conflict('学习路线需要已有卡片键与问题')
+        name(step[1])
+        route = config.setdefault('route', [])
+        if not isinstance(route, list):
+            raise Conflict('已有 route 应为列表')
+        if step not in route:
+            route.append(step)
+            changes.append('route/'+step[0])
+    return changes
+
+
+def render(lib, public, docs, config):
     if not isinstance(config, dict) or config.get('version') != 1:
         raise Conflict('需要 cards.json version 1')
     pages = {}
     names = set()
     paths = {}
     sections = defaultdict(list)
-    matches = defaultdict(dict)
+    matches = confirmed(docs)
     by_note = defaultdict(list)
     cards = config['cards']
     if not isinstance(cards, dict) or not cards:
@@ -90,9 +181,6 @@ def render(lib, public, docs):
         register(ROUTE)
     videos = {}
     for nid, doc in docs.items():
-        info = json.loads(doc['taxonomy'])
-        for concept, match in info['matches'].items():
-            matches[info['domain'], concept][nid] = match['aliases']
         title = label(config.get('titles', {}).get(nid, doc['title']))
         videos[nid] = register(Path('视频笔记')/(title+'.md'))
 
@@ -104,7 +192,11 @@ def render(lib, public, docs):
         sources = card['sources']
         if (pair in covered or not matches[pair] or not isinstance(sources, dict)
                 or set(sources) != set(matches[pair])):
-            raise Conflict(f'卡片重复或出处与确认关系不符 {key}')
+            if not isinstance(sources, dict) or pair in covered:
+                raise Conflict(f'卡片重复或出处格式不符 {key}')
+            missing = sorted(set(matches[pair]) - set(sources))
+            extra = sorted(set(sources) - set(matches[pair]))
+            raise Conflict(f'卡片 {key} 出处与确认关系不符，缺少 {missing}，待核对 {extra}')
         covered.add(pair)
         section = (label(card['area']), label(card['topic']))
         sections[section].append(key)
@@ -159,7 +251,7 @@ def render(lib, public, docs):
             lines.append('也称　'+'、'.join(map(text, aliases)))
         lines.append('## 视频中的例子')
         for nid, evidence in card['sources'].items():
-            if not isinstance(evidence, list):
+            if not isinstance(evidence, list) or len(evidence) != 2:
                 raise Conflict('每条视频出处需要时间和内容')
             stamp, point = evidence
             if not re.fullmatch(r'\d{2,}:[0-5]\d', stamp):
@@ -168,6 +260,8 @@ def render(lib, public, docs):
             if durations[nid] is not None and seconds >= durations[nid]:
                 raise Conflict(f'出处超出原片 {stamp}')
             lines.append(f'- {jump(page, videos[nid])} · {stamp}　{paragraph(point)}')
+        if 'extra' in card and (not isinstance(card['extra'], list) or len(card['extra']) != 2):
+            raise Conflict('补充需要一句话和 HTTPS 来源')
         if card.get('extra'):
             fact, url = card['extra']
             if len(fact) > 100 or not re.fullmatch(r'https://[\w.-]+/[^\s()<>]*', url):
@@ -175,6 +269,11 @@ def render(lib, public, docs):
             lines.append('**AI 补充**　'+paragraph(fact)+f' [核对来源]({url})')
         if card.get('dispute'):
             lines.append('**待核实**　'+paragraph(card['dispute']))
+        disputes = card.get('disputes', {})
+        if not isinstance(disputes, dict) or not set(disputes) <= set(card['sources']):
+            raise Conflict(f'待核实事项须对应本卡片已有出处 {key}')
+        for nid, detail in disputes.items():
+            lines.append(f'**待核实**　{jump(page, videos[nid])} · {card["sources"][nid][0]}　{paragraph(detail)}')
         if back[key]:
             lines.append('## 关联知识')
             lines.extend('- '+jump(page, paths[k])+'　'+paragraph(why) for k, why in back[key])

@@ -90,6 +90,40 @@ export_cmd=("$PY" "$S/library.py" --library "$LIB" obsidian --vault "$VAULT" --f
 - 每张卡片先讲定义，再为每篇相关视频保留一条具体说明与累计分钟时间。重叠内容合并，观点分别归属，矛盾写在 dispute 并说明待查事项。仅在用户允许且必要时添加 extra，格式为 `[一句话, HTTPS 来源]`，先核对原始资料，最多 100 字。不要导入私人批注。route 可省略，内容足够时按依赖顺序编写问题。
 - 增量更新先复用已有键与路径，补全新增来源，检查旧来源和个人批注。新关系待确认时不进入图谱。仅在用户确认的范围内更新。只导出公开内容，卡片配置中写入的文字也会随库共享。
 
-在独立空 Vault 下执行 `python3 scripts/library.py --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --dry-run`。也可指定专用子目录。检查生成文件、未确认词、冲突和遗留页，再将 --dry-run 换为 --apply 和本次 token。首次从普通视图迁移请先备份，避免同库重复。管理边界、手改冲突和退出方式同上。程序不删除旧页，也不改 .obsidian。更新后再预览，应无待写文件。
+在独立空 Vault 下执行 `"$PY" "$S/library.py" --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --dry-run`。也可指定专用子目录。检查生成文件、未确认词、冲突和遗留页，再将 --dry-run 换为 --apply 和本次 token。首次从普通视图迁移请先备份，避免同库重复。管理边界、手改冲突和退出方式同上。程序不删除旧页，也不改 .obsidian。更新后再预览，应无待写文件。
 
 打开 00 使用说明 或 01 知识导航。视频平铺在「视频笔记」，图片在「附件」。用户自己的批注可放在独立笔记里引用卡片。卡片模式会重写标准图片路径，正文手写的其他相对链接需另行核对。
+
+### 已有卡片库的增量更新
+
+先备份源库和阅读库，按原流程查重、入库、确认概念与别名、更新索引。沿用原来的 Vault 和目录。用下列命令一次查看全部缺口。
+
+```bash
+"$PY" "$S/library.py" --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --cards-gaps --dry-run
+```
+
+gaps 中 key 为空表示新概念，有键就复用原卡。missing 列出需回看原片补证的笔记 ID，review 列出与当前索引不一致的旧出处，先查明原因，保留原记录。unconfirmed 另行确认。检查只比较概念和出处归属，不能验证原片内容。
+
+将核对好的新增项单独写进库外的增量文件。例如已有 key 卡片，新视频 b 提供了另一种适用条件。
+
+```json
+{
+  "version": 1,
+  "cards": {
+    "key": {
+      "sources": {"b": ["01:23", "分店各自编号时，用分店和订单号一起匹配。"]},
+      "disputes": {"b": "两例的订单号唯一范围可能不同，需核对编号规则。"}
+    }
+  }
+}
+```
+
+新卡按前例填写完整字段。可追加 titles、route 和用户已确认的 links。关系只写一端。原有定义、出处、关系和待查事项不覆盖，重复提交相同值会跳过。分歧按来源写入 disputes，旧 dispute 保留。
+
+```bash
+"$PY" "$S/library.py" --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --cards-patch 增量.json --dry-run
+```
+
+检查 additions、created、updated、preserved 和 conflicts，核准后将 --dry-run 换为 --apply 加本次 token。源库只合并 cards.json，阅读库只写变化文件。再次预览确认零新增、零更新。
+
+增量模式保留无需更新的手改页。需更新时，仅在原生成正文逐字节不变时原样接回末尾批注。正文改动与更新重叠、受管文件丢失或旧 Markdown 页将退出管理时整批停止，先核对差异。普通全量导出仍严格检查手改。写入报错会尝试回滚，断电或进程中止后需核对备份。

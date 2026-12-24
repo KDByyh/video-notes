@@ -76,6 +76,8 @@ def main():
     vault.add_argument('--vault',required=True,help='已有 Vault 根目录')
     vault.add_argument('--folder',required=True,help='Vault 内的相对子目录')
     vault.add_argument('--cards', action='store_true', help='从 cards.json 生成知识卡片和专题导航')
+    vault.add_argument('--cards-gaps', action='store_true', help='只读列出缺少的卡片、出处及待核对项')
+    vault.add_argument('--cards-patch', metavar='JSON', help='预览或追加已核对的卡片、出处、关系和路线')
     vault.add_argument('--detach',action='store_true',help='仅移除导出清单，保留全部内容')
     confirm = vault.add_mutually_exclusive_group()
     confirm.add_argument('--dry-run',action='store_true',help='只读预览（默认）')
