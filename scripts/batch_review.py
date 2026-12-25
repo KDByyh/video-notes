@@ -1,5 +1,6 @@
 """Read-only review of published notes and separately supplied evidence."""
 from collections import defaultdict
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -193,6 +194,60 @@ def domain_hints(groups, rules, catalog):
     return hints
 
 
+def audit_evidence(path, verified, notes, groups):
+    """Expose source windows for human review. Text similarity cannot establish entailment."""
+    manifest = load(path)
+    sources = manifest.get('sources')
+    if not isinstance(sources, dict) or set(sources) != {d['source_id'] for d in notes.values()}:
+        raise ValueError('转写清单需逐一对应本批来源及分集')
+    claims = load(verified).get('quotes') if verified else {}
+    if not isinstance(claims, dict):
+        raise ValueError('复核记录需要 quotes 对象')
+    transcripts = {}
+    used = set()
+    for sid, filename in sources.items():
+        if not isinstance(filename, str) or Path(filename).name != filename or not filename.endswith('.txt'):
+            raise ValueError('转写需为清单同目录的 txt 文件名')
+        if filename.casefold() in used:
+            raise ValueError('不同来源应分别指定转写文件')
+        used.add(filename.casefold())
+        raw = navigation.current(task.safe(path.parent/filename))
+        if not raw:
+            raise ValueError(f'缺少转写 {sid}')
+        rows = []
+        for line in raw.decode('utf-8-sig').splitlines():
+            if not line.strip() or line.startswith('#'):
+                continue
+            match = re.fullmatch(r'\[(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\]\s+(.+)', line)
+            if not match or float(match[1]) > float(match[2]):
+                raise ValueError(f'逐句转写格式或区间错误 {sid}')
+            rows.append((float(match[1]), line))
+        if not rows:
+            raise ValueError(f'缺少逐句转写 {sid}')
+        transcripts[sid] = rows
+    audit = []
+    for group in groups:
+        for nid, row in group['sources'].items():
+            doc = notes[nid]
+            sid = doc['source_id']
+            for pos, ev in enumerate(row['evidence']):
+                start = cards.stamp(ev['time'], doc['duration'])
+                lines = [line for t, line in transcripts[sid] if start <= t < start+30]
+                record = dict(note_id=nid, source_id=sid, fingerprint=doc['fingerprint'],
+                              domain=group['domain'], concept=group['concept'], terms=row['terms'],
+                              evidence=ev, lines=lines)
+                key = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+                if key in claims:
+                    quote = claims[key]
+                    if (not isinstance(quote, str) or not quote.strip()
+                            or not any(quote in line.split(']',1)[1] for line in lines)):
+                        raise ValueError(f'摘录未命中证据窗口 {nid} {ev["time"]}')
+                audit.append(dict(**record, index=pos, key=key, verified=key in claims))
+    if set(claims)-{a['key'] for a in audit}:
+        raise ValueError('复核记录已过期或不属于本批')
+    return audit
+
+
 def review(lib, args):
     _, _, existing = navigation.render(lib)
     rules = relations.Rules(lib.state)
@@ -253,7 +308,19 @@ def review(lib, args):
     evidence = args.evidence if not conflicts else None
     groups, absent = candidates(evidence, notes, rules, catalog)
     gaps = cards.gaps(config, {**existing, **notes})
-    selected = draft(args.selection, groups, catalog, config) if args.selection and not conflicts else {}
+    if args.verified_evidence and not args.transcripts:
+        raise ValueError('复核记录需配合转写清单')
+    selected = {}
+    checked = None
+    if args.transcripts and not conflicts:
+        if not evidence or absent:
+            raise ValueError('核对转写需要逐篇交接')
+        audit = audit_evidence(args.transcripts, args.verified_evidence, notes, groups)
+        selected['evidence_audit'] = audit
+        checked = {(a['domain'], a['concept'], a['note_id'], a['index'])
+                   for a in audit if a['verified']}
+    if args.selection and not conflicts:
+        selected.update(draft(args.selection, groups, catalog, config, checked))
     return dict(**selected, review_existing=args.review_existing, evidence_skipped=bool(args.evidence and conflicts), status='仅预检，候选未批准', conflicts=conflicts, duplicates=duplicates,
         missing_sources=missing, missing_handoffs=absent, proposed_source_aliases=proposals,
         domain_hints=domain_hints(groups, rules, catalog),
@@ -272,7 +339,7 @@ def review(lib, args):
             disputes=sum(len(g['disputes']) for g in groups)))
 
 
-def draft(selection, groups, catalog, config):
+def draft(selection, groups, catalog, config, checked=None):
     """Compile only explicitly selected evidence. Rules and patch remain separate."""
     data = load(selection)
     if set(data) != {'version','cards'} or not isinstance(data['cards'], dict):
@@ -316,14 +383,21 @@ def draft(selection, groups, catalog, config):
             for pos in positions:
                 if type(pos) is not int or not 0 <= pos < len(values):
                     raise ValueError(f'证据序号无效 {key} {nid}')
+                if checked is not None and (*pair, nid, pos) not in checked:
+                    raise ValueError(f'所选证据尚未复核 {key} {nid} {pos}')
                 ev = values[pos]
                 point = [ev['time'], ev['point']]
                 if main is None:
                     main = point
                     item.setdefault('sources',{})[nid] = point
                 elif point != main:
-                    segments = item.setdefault('segments',{}).setdefault(nid,{})
                     part = {k:ev[k] for k in ('end','type','point') if k in ev}
+                    saved = config['cards'].get(key, {}).get('segments', {}).get(nid, {})
+                    if ev['time'] in saved:
+                        if saved[ev['time']] != part:
+                            raise ValueError(f'已有片段内容冲突 {nid} {ev["time"]}')
+                        continue
+                    segments = item.setdefault('segments',{}).setdefault(nid,{})
                     if main[0] == ev['time'] or segments.setdefault(ev['time'],part) != part:
                         raise ValueError(f'同一时间内容冲突 {nid} {ev["time"]}')
         if 'sections' in choice:

@@ -139,6 +139,10 @@ source_id: {sid}
         self.assertEqual(result,dict(segments=draft['join']['segments']))
         self.patch(dict(cards={'join':result}),self.patch(dict(cards={'join':result}))['token'])
         self.assertIn('00:02–00:08',self.page.read_text())
+        self.assertEqual(self.review(*args,'--review-existing')['proposed_patch']['cards'], {})
+        self.items[0]['evidence'][0]['point']='同一时间另一种说法'
+        self.write(self.ev/'c.json',note_id='c',source_id=self.sid,items=self.items)
+        self.review(*args,'--review-existing',code=3)
         f=self.folder/'c/index.md'
         f.write_text(f.read_text()+'修改')
         pub=self.folder/'c/publication.json'
@@ -146,3 +150,50 @@ source_id: {sid}
         info['files']['index.md']=hashlib.sha256(f.read_bytes()).hexdigest()
         pub.write_text(json.dumps(info))
         self.review('--review-existing',code=3)
+
+    def setup_audit(self):
+        self.setup_batch()
+        self.transcript = self.root/'speech.txt'
+        self.transcript.write_text('# 转写\n[60.0-63.1] 合并两表\n[90-91] 窗口外')
+        self.mapping = self.root/'sources.json'
+        self.write(self.mapping,sources={self.sid:'speech.txt'})
+        self.quotes = self.root/'quotes.json'
+        self.write(self.select,cards={'join':dict(domain='表格',name='数据连接',pick={'c':1})})
+        self.audit = ['--transcripts',self.mapping]
+        self.confirm = [*self.audit,'--verified-evidence',self.quotes,'--selection',self.select]
+
+    def test_window_and_gate(self):
+        self.setup_audit()
+        a,b = self.review(*self.audit)['evidence_audit']
+        self.assertEqual(a['lines'],[])
+        self.assertEqual(b['lines'],['[60.0-63.1] 合并两表'])
+        self.review(*self.audit,'--selection',self.select,code=3)
+        self.write(self.quotes,quotes={b['key']:'窗口外'})
+        self.review(*self.confirm,code=3)
+        self.write(self.quotes,quotes={b['key']:'合并两表'})
+        snap = self.snapshot()
+        self.assertTrue(self.review(*self.confirm)['proposed_patch'])
+        self.assertEqual(snap,self.snapshot())
+        self.transcript.write_text('[60-64] 合并两表')
+        self.review(*self.confirm,code=3)
+
+    def test_changed_claim(self):
+        self.setup_audit()
+        key = self.review(*self.audit)['evidence_audit'][1]['key']
+        self.write(self.quotes,quotes={key:'合并两表'})
+        self.items[0]['evidence'][1]['point']='结论改变'
+        self.write(self.ev/'c.json',note_id='c',source_id=self.sid,items=self.items)
+        self.review(*self.confirm,code=3)
+
+    def test_transcript_source_and_path(self):
+        self.setup_audit()
+        for sources in ({self.alt:'speech.txt'},{self.sid:'../speech.txt'}):
+            self.write(self.mapping,sources=sources)
+            self.review(*self.audit,code=3)
+        self.review('--verified-evidence',self.mapping,code=3)
+
+    def test_transcript_reused_between_parts(self):
+        self.setup_audit()
+        self.add('d', self.alt)
+        self.write(self.mapping, sources={self.sid:'speech.txt', self.alt:'speech.txt'})
+        self.review(*self.audit, code=3)

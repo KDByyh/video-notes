@@ -74,6 +74,8 @@ def main():
     batch = sub.add_parser('batch-review', help='只读预检批次并归并候选证据')
     batch.add_argument('--incoming', required=True, type=task.cli_path)
     batch.add_argument('--evidence', type=task.cli_path)
+    batch.add_argument('--transcripts', type=task.cli_path, help='按来源核对证据起点后 30 秒逐句转写')
+    batch.add_argument('--verified-evidence', type=task.cli_path, help='人工核对过的摘要键和原话摘录')
     batch.add_argument('--manifest', type=task.cli_path)
     batch.add_argument('--review-existing', action='store_true', help='仅复核已入库且正文指纹一致的原稿')
     batch.add_argument('--selection', type=task.cli_path)
