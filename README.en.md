@@ -4,7 +4,7 @@
 
 Turn a video into illustrated Markdown notes with timestamps. Follow a concept across courses, compare explanations, and build a study plan from your collection.
 
-**Linux development build · Python 3.10+ · MIT.** This skill runs inside an agent such as Codex or DSH. Your agent reads selected frames and writes the notes. Local scripts handle subtitles, transcription, screenshots and indexing. The examples and detailed guides are in Chinese.
+**Linux development build [4.0.0rc4.dev1](docs/releases/RC4-DEV1.md) · Python 3.10+ · MIT.** This skill runs inside an agent such as Codex or DSH. Your agent reads selected frames and writes the notes. Local scripts handle subtitles, transcription, screenshots and indexing. The examples and detailed guides are in Chinese.
 
 ![One NAT card links two lessons and their timestamps in Obsidian](docs/images/nat-graph.png)
 

@@ -7,7 +7,7 @@ import shutil
 import sys
 import zipfile
 
-VERSION = '4.0.0rc4.dev0'
+VERSION = '4.0.0rc4.dev1'
 FILES = """
 INSTALL.md
 requirements-core.txt

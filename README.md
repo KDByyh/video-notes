@@ -5,7 +5,7 @@
   <p>
     <img src="https://img.shields.io/badge/Linux-Bash_4.3%2B-243955" alt="Linux，Bash 4.3+">
     <img src="https://img.shields.io/badge/Python-3.10%2B-31639b" alt="Python 3.10+">
-    <img src="https://img.shields.io/badge/v4.0-dev-a35b13" alt="v4.0 开发版">
+    <img src="https://img.shields.io/badge/v4.0-rc4.dev1-a35b13" alt="v4.0 开发版">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-08796f" alt="MIT"></a>
   </p>
   <p><a href="examples/home-network/开始阅读.md"><strong>免安装试读</strong></a> · <a href="#快速开始">快速开始</a> · <a href="https://github.com/KDByyh/video-notes/raw/refs/heads/main/examples/home-network.zip">下载示例库</a> · <a href="docs/README.md">文档</a> · <a href="README.en.md">English</a></p>
@@ -59,7 +59,7 @@
 
 ### 1. 安装 Skill
 
-当前为 Linux 开发版，尚未正式发布。准备 Git、Bash 4.3+、Python 3.10+（含 venv）、FFmpeg 和 ffprobe。制作图文笔记需要能读图和执行命令的智能体。
+当前为 [Linux 开发版 4.0.0rc4.dev1](docs/releases/RC4-DEV1.md)，支持[只读核验 Obsidian 卡片库](references/obsidian.md#核验已导出的阅读库)。准备 Git、Bash 4.3+、Python 3.10+（含 venv）、FFmpeg 和 ffprobe。制作图文笔记需要能读图和执行命令的智能体。
 
 ```bash
 git clone https://github.com/KDByyh/video-notes.git

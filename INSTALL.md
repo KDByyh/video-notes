@@ -1,4 +1,4 @@
-# video-notes 4.0.0rc4.dev0 离线安装与迁移
+# video-notes 4.0.0rc4.dev1 离线安装与迁移
 
 当前源码为 Linux 本地开发版，未正式发布。Linux、Bash 4.3+、Python 3.10+，抽帧和自检需要 ffmpeg、ffprobe。准备可信的同版 package.py、video-notes.zip 和 SHA256SUMS。核对来源后从交付目录执行。摘要用于发现损坏，不能证明发布者身份。安装目录和依赖环境、队列、库分开放置。
 
@@ -16,6 +16,10 @@ bash "$SKILL/scripts/selftest.sh"
 ```
 
 示例是临时试装。离线时使用已有依赖的解释器，或给 pip 加 --no-index 和 --find-links 指向预备好的轮子目录。verify 核对发行文件，忽略新增文件。脚本用 bash 或 Python 调用。按[入口](SKILL.md)从其他目录操作。远程另装 requirements-download.txt，显式设置 VIDEO_NOTES_YTDLP 为环境内 yt-dlp 绝对路径并运行 downloader.py。转写环境用 requirements.txt 和可用模型，NVIDIA 另见下文。可选 webhook 不自动启用。
+
+## 更新已有卡片库
+
+先将知识库和 Obsidian 阅读库连同隐藏文件备份，试装到空目录。用副本按[导出核验](references/obsidian.md#核验已导出的阅读库)检查已有内容。旧版生成格式不同也可能出现差异，先检查清单和个人批注，再按增量流程处理。仅安装技能不会改写两库。
 
 ## Linux 宿主发现
 

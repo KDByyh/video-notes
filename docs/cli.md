@@ -40,13 +40,13 @@ python3 scripts/library.py --library "$LIB" search NAT --per-note
 
 ## 从源码构建离线包
 
-解压外层 ZIP 后按 [安装说明](../INSTALL.md) 校验并安装。
+提交前可在仓库根目录运行 `bash tools/check-release.sh`，复验源码和临时安装版。另存离线包时使用以下命令。解压外层 ZIP 后按 [安装说明](../INSTALL.md) 校验并安装。
 
 ```bash
 set -eu
 OUT=$(mktemp -d)
-python3 release.py build "$OUT/video-notes-4.0.0rc4.dev0.zip"
-python3 release.py audit "$OUT/video-notes-4.0.0rc4.dev0.zip"
+python3 release.py build "$OUT/video-notes-4.0.0rc4.dev1.zip"
+python3 release.py audit "$OUT/video-notes-4.0.0rc4.dev1.zip"
 echo "$OUT"
 ```
 

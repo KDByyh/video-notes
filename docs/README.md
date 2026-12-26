@@ -24,6 +24,7 @@
 
 以下文档对应各自版本。当前源码的使用方法以技能入口和安装指南为准。
 
+- **RC4 dev1**　[变更、迁移与复验](releases/RC4-DEV1.md) · [核验已导出的阅读库](../references/obsidian.md#核验已导出的阅读库)
 - **RC3**　[Linux 试用](releases/RC3-TRIAL.md) · [已知限制](releases/RC3-LIMITS.md) · [反馈模板](releases/RC3-FEEDBACK.md) · [安全整改](releases/V4.5-SECURITY.md)
 - **RC2**　[审计](releases/V4.5-CLOSE.md) · [限制](releases/RC2-LIMITS.md) · [平台复验](releases/RC2-PLATFORM.md) · [试读准备](releases/V4.5-READY.md)
 - **RC1 与早期验收**　[实片与成本](releases/V4.5-RC1.md) · [运行环境](releases/V4.5-ENV.md) · [隔离安装与迁移](releases/V4.5-ACCEPTANCE.md)

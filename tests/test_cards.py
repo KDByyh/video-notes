@@ -129,6 +129,7 @@ class Cards(unittest.TestCase):
         self.assertIn('数据连接',self.page.with_name('列名.md').read_text())
         self.assertEqual(json.loads(self.spec.read_text())['cards']['join'],self.card)
         self.assertFalse(self.patch(data)['additions'])
+        self.assertEqual(self.check_cards()['counts']['relations'], 1)
 
     def test_patch_cannot_replace_reviewed_values(self):
         self.start_patch()
@@ -232,3 +233,56 @@ class Cards(unittest.TestCase):
                       dict(segments={'a':{'00:60':ev}})]:
             self.patch(dict(cards=dict(join=field)),code=3)
         self.assertEqual(self.page.read_bytes(),old)
+
+    def check_cards(self, *opts, code=0):
+        before = self.snapshot()
+        report = self.cli('obsidian', '--cards', '--vault', self.vault, '--folder', '.',
+                          '--cards-check', *opts, code=code)
+        self.assertNotIn('token', report)
+        self.assertEqual(self.snapshot(), before)
+        return report
+
+    def test_check_appended_and_unmanaged(self):
+        self.start_patch()
+        self.page.write_bytes(self.page.read_bytes() + b'personal note\r\n')
+        (self.vault/'private.md').write_text('unmanaged')
+        result = self.check_cards('--dry-run')
+        self.assertEqual(result['appended'], ['知识体系/分析/清洗/数据连接.md'])
+        self.assertNotIn('personal note', str(result))
+        self.assertEqual(result['counts']['cards'], 1)
+        self.assertEqual(result['counts']['sources'], 2)
+        self.assertEqual(result['counts']['attachments'], 1)
+        self.assertEqual(result['counts']['notes'], 2)
+        self.assertFalse(result['conflicts'])
+
+    def test_check_detects_missing_and_edited(self):
+        self.start_patch()
+        self.page.write_text('manual replacement')
+        (self.vault/'附件/左表/图 1.jpg').unlink()
+        result = self.check_cards(code=3)
+        self.assertEqual(result['edited'], ['知识体系/分析/清洗/数据连接.md'])
+        self.assertEqual(result['missing'], ['附件/左表/图 1.jpg'])
+        self.assertEqual(len(result['conflicts']), 2)
+
+    def test_check_outdated_card_with_appendix(self):
+        self.start_patch()
+        self.page.write_bytes(self.page.read_bytes() + b'comment')
+        self.card['summary'] = '改写说明'
+        self.spec.write_text(json.dumps(self.data))
+        result = self.check_cards(code=3)
+        self.assertIn('知识体系/分析/清洗/数据连接.md', result['stale'])
+        self.assertTrue(result['appended'])
+        self.assertFalse(result['edited'])
+
+    def test_check_manifest_and_options(self):
+        self.start_patch()
+        for opts in [('--apply', 'bad'), ('--detach',), ('--cards-gaps',),
+                     ('--cards-patch', 'patch.json')]:
+            self.assertIn('--cards-check', self.check_cards(*opts, code=3)['error'])
+        manifest = self.vault/'.video-notes-export.json'
+        old = json.loads(manifest.read_text())
+        old['files']['../removed.md'] = 'a'*64
+        manifest.write_text(json.dumps(old))
+        self.assertEqual(self.check_cards(code=3)['obsolete'], ['../removed.md'])
+        manifest.unlink()
+        self.assertIn('清单', self.check_cards(code=3)['error'])
