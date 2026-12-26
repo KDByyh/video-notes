@@ -65,7 +65,7 @@ export_cmd=("$PY" "$S/library.py" --library "$LIB" obsidian --vault "$VAULT" --f
 
 ## 按知识点阅读（开发版）
 
-用户选择知识卡片视图时使用。先按 [知识库指南](library.md)预览来源和索引，确认概念、别名及跨领域关联后再写规则。每个领域内的规范概念只写一次。内容和路线由助手基于实际来源编写，脚本只做校验和排版。保持已发布正文不动。
+用户选择知识卡片视图时使用。先按 [知识库指南](library.md)预览来源和索引，由助手按[知识关系审核](../SKILL.md#知识关系审核)复核概念、别名及跨领域关联，在授权范围内写规则。每个领域内的规范概念只写一次。内容和路线由助手基于实际来源编写，脚本只做校验和排版。保持已发布正文不动。
 
 在源库的 `.video-notes/cards.json` 保存下列结构。键是稳定的本地卡片标识，视频键换成真实 note_id。示例假定仅一篇视频含一个已确认概念。
 
@@ -88,7 +88,7 @@ export_cmd=("$PY" "$S/library.py" --library "$LIB" obsidian --vault "$VAULT" --f
 
 - domain、name 与索引确认记录一致。area、topic 是主归档目录。重名用 title 指定不同短名。titles 配置视频短名。用 links 对象记录已确认的跨卡片关联，键是目标卡片标识，值写双方都能理解的关系说明，只填一端。跨领域同词先消歧。
 - 每张卡片先讲定义，再为每篇相关视频保留一条具体说明与累计分钟时间。重叠内容合并，观点分别归属，矛盾写在 dispute 并说明待查事项。仅在用户允许且必要时添加 extra，格式为 `[一句话, HTTPS 来源]`，先核对原始资料，最多 100 字。不要导入私人批注。route 可省略，内容足够时按依赖顺序编写问题。
-- 增量更新先复用已有键与路径，补全新增来源，检查旧来源和个人批注。新关系待确认时不进入图谱。仅在用户确认的范围内更新。只导出公开内容，卡片配置中写入的文字也会随库共享。
+- 增量更新先复用已有键与路径，补全新增来源，检查旧来源和个人批注。未审核和暂缓的关系不进入图谱。用户只需决定写入范围。只导出公开内容，卡片配置中写入的文字也会随库共享。
 
 在独立空 Vault 下执行 `"$PY" "$S/library.py" --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --dry-run`。也可指定专用子目录。检查生成文件、未确认词、冲突和遗留页，再将 --dry-run 换为 --apply 和本次 token。首次从普通视图迁移请先备份，避免同库重复。管理边界、手改冲突和退出方式同上。程序不删除旧页，也不改 .obsidian。更新后再预览，应无待写文件。
 
@@ -118,7 +118,7 @@ gaps 中 key 为空表示新概念，有键就复用原卡。missing 列出需�
 }
 ```
 
-新卡按前例填写完整字段。可追加 titles、route 和用户已确认的 links。关系只写一端。原有定义、出处、关系和待查事项不覆盖，重复提交相同值会跳过。分歧按来源写入 disputes，旧 dispute 保留。
+新卡按前例填写完整字段。可追加 titles、route 和助手审定保留的 links。关系只写一端。原有定义、出处、关系和待查事项不覆盖，重复提交相同值会跳过。分歧按来源写入 disputes，旧 dispute 保留。
 
 ```bash
 "$PY" "$S/library.py" --library "$LIB" --json obsidian --cards --vault "$VAULT" --folder . --cards-patch 增量.json --dry-run
@@ -138,7 +138,7 @@ RC3 制作完毕后，先在已有索引最新的库上只读检查。INCOMING �
 
 LIST 的 version 为 1，expected 列全预期来源键，包括跳过的分集。可选 source_aliases 形如 `{"bilibili:BV1234567890:p7":{"primary":"bilibili:BV1234567891:p1","reason":"人工比对后判断为同一内容"}}`。映射只提案，不能串联，也不替换已有来源。先查发布摘要、重复来源、缺集、同名和非法标题。存在文件或清单冲突时先修复再汇总证据。suggested_titles 可核准后作为增量 titles。matrix_body_lines 按去掉文件头的正文行号定位，卡片视图仅为简单标量矩阵加行内代码保护，保留原文和普通双链。
 
-单篇交接示例。note_id、source_id 和领域、原词与成稿一致。正文未列出的概念先放在人工审核表。时间是累计分钟，区间末端可省。按需填写证据位置、候选键、关系、dispute 或暂缓理由 defer。一次提交可含多段证据。
+单篇交接示例。note_id、source_id 和领域、原词与成稿一致。正文未列出的概念先放在库外供助手查证。时间是累计分钟，区间末端可省。按需填写证据位置、候选键、关系、dispute 或暂缓理由 defer。一次提交可含多段证据。
 
 ```json
 {"version":1,"note_id":"b","source_id":"bilibili:BV1234567890:p2","items":[
@@ -150,7 +150,7 @@ LIST 的 version 为 1，expected 列全预期来源键，包括跳过的分集�
 
 证据类型为定义、预告、直觉、推导、实例、应用、条件或分歧。关系类型为同义、上下位、前置、组成、应用、推导、对比或关联。按领域和已确认别名归并。查看 groups 的 sources、missing_evidence、key_conflict、relations 和 disputes。候选同义词不参与自动合并。仅 OK 表示命令执行成功，缺交接、未确认原词和缺证据仍须复核。--cards-gaps 中 counts 单列未确认概念和已确认缺口。
 
-按需给同一命令追加 --selection 选取文件，输出 proposed_concepts 和 proposed_patch 草稿，不写库。选取示例为 `{"version":1,"cards":{"key":{"domain":"表格","name":"唯一键","pick":{"b":0}}}}`。pick 指向该组每篇证据数组的下标，从 0 起，也可按下文选取多段。新卡还需 area、topic、summary，已有卡沿用键和定义。可选 links 须单独确认。草稿不自动采纳关系、分歧或同义词。
+按需给同一命令追加 --selection 选取文件，输出 proposed_concepts 和 proposed_patch 草稿，不写库。选取示例为 `{"version":1,"cards":{"key":{"domain":"表格","name":"唯一键","pick":{"b":0}}}}`。pick 指向该组每篇证据数组的下标，从 0 起，也可按下文选取多段。新卡还需 area、topic、summary，已有卡沿用键和定义。可选 links 由助手逐条审核，合并项保留证据且不重复连线。草稿不自动采纳关系、分歧或同义词。
 
 先在人审后的隔离副本导入、追加概念规则并更新索引。核准后可把来源提案作为 source_aliases 加入卡片补丁，后续开发版 find-source 会匹配主来源。可追加 domain_home 为 true，在阅读库首页按领域列视频并保留原介绍和路线。重新预览、检查冲突、验证重复应用。勿把局部规则数组覆盖到 relations.json。正式库需另获授权并备份。批次报告含笔记摘录，只留在本地。
 

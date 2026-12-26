@@ -31,7 +31,7 @@ mkdir -p "$EVIDENCE"
 "$PY" "$S/handoff.py" export "$DEST" "$RUN/dsh/draft.json" "$EVIDENCE/01.json"
 ```
 
-export 从已核对的 publication.json 和原稿取得来源、分集、笔记标识和指纹，校验原词覆盖与时间。交接绑定当前版本，batch-review 会复查指纹。旧版无指纹交接仍按原规则读取。新批次需另备完整 expected 清单，检查 missing_handoffs、缺证据、分歧和键冲突。关系经确认后才能写入。自动校验无法判断一句话是否确实出现在该时间点。
+export 从已核对的 publication.json 和原稿取得来源、分集、笔记标识和指纹，校验原词覆盖与时间。交接绑定当前版本，batch-review 会复查指纹。旧版无指纹交接仍按原规则读取。新批次需另备完整 expected 清单，检查 missing_handoffs、缺证据、分歧和键冲突。助手按[知识关系审核](../SKILL.md#知识关系审核)逐条判断保留、合并或暂缓，记录理由和去向，仅在获准范围内写入。自动校验无法判断一句话是否确实出现在该时间点。
 
 ## 成本统计
 
@@ -70,4 +70,4 @@ zstd -dc -- "$SESSION_FILE" | "$PY" "$S/handoff.py" recover "$RUN/recovered" --w
 
 1. 先不传 --selection。查看 evidence_audit 的主张、原词、来源和 lines。这里只列起点后 30 秒内开始的句子，不含第 30 秒。核对主张方向、数值和适用条件。只有术语、语音误识别或跨段时另查上下文和画面，必要时在副本改时间、缩小主张或拆分证据，重新预检。
 2. 对逐条核实的证据，用当前 key 和窗口内一行的连续原话生成 `{"version":1,"quotes":{"摘要键":"原话摘录"}}`。不能批量取首句代替核实。未确认的留空不选。
-3. 保留 --transcripts，增加 `--verified-evidence 复核.json --selection 选取.json`。所选序号都须通过，摘录不匹配或旧键会阻止生成增量。键绑定来源、笔记指纹、概念、证据与窗口原文。脚本只检查摘录存在和版本，语义、关系与卡片综合说明仍需人工核对。省略转写选项时沿用原有结构检查。
+3. 保留 --transcripts，增加 `--verified-evidence 复核.json --selection 选取.json`。所选序号都须通过，摘录不匹配或旧键会阻止生成增量。键绑定来源、笔记指纹、概念、证据与窗口原文。脚本只检查摘录存在和版本，语义、关系与卡片综合说明由助手对照原片核实。省略转写选项时沿用原有结构检查。
